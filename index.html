@@ -2147,16 +2147,18 @@ function printRota(){
 // 한 주 근무표를 이미지(PNG)로: 엑셀로 만든 평범한 근무표처럼 (흰 바탕 · 얇은 선 · 기본 글꼴, 내부 메모·경고는 빼요)
 async function saveRotaImage(){
   const {res,pos}=coverage(), dates=weekDates(curWeek()), box=document.createElement("div"); box.innerHTML=rotaHTML(pos,res,true);
+  const ctx=planCtx(), plans=dates.map(dt=>dayPlan(ctx,dt));
   const txt=n=>[...n.childNodes].filter(c=>c.nodeType===3||!(c.classList&&(c.classList.contains("brk")||c.classList.contains("ptm")||c.classList.contains("small")))).map(c=>c.textContent).join("").replace(/[⚠↳]/g,"").trim();
   const head=dates.map((dt,i)=>{ const th=box.querySelectorAll("table tr")[0].children[i+1];
     return {dow:DAYS[dowOf(dt)],date:`${+dt.slice(5,7)}/${+dt.slice(8)}`,note:[...th.querySelectorAll(".mslbl")].map(s=>s.textContent.trim()).join(" · "),we:dowOf(dt)};});
   const rows=[]; let skip=false;
   [...box.querySelectorAll("table tr")].slice(1).forEach(tr=>{ const c=tr.className;
-    if(/plusrow|sum|under/.test(c)) return;
+    if(/plusrow|sum|under|mgrrow/.test(c)) return; // 매니저 줄도 빼요
     if(c.includes("sec")){ const th=tr.children[0], t=txt(th).replace(/\s+/g," "), gl=th.querySelector(".gl"); skip=/^OT · 시뮬/.test(t); if(skip) return;
       rows.push({sec:gl?`${gl.textContent}조  ${t.slice(gl.textContent.length).trim()}`:t}); return; }
     if(skip){ skip=false; return; }
-    const tds=[...tr.children]; rows.push({name:txt(tds[0]),cells:tds.slice(1).map(td=>{ const off=/offc|closed/.test(td.className);
+    const tds=[...tr.children], per=state.staff.find(q=>q.id===tr.dataset.person); rows.push({name:txt(tds[0]),cells:tds.slice(1).map((td,i)=>{ const off=/offc|closed/.test(td.className);
+      if(per&&!/closed/.test(td.className)){ const t=attPlanned(plans[i],per,dates[i]); if(t) return {main:t.split(",").map(x=>x.trim()).join("\n"),time:"",off:false}; } // 일 이름 대신 근무 시간
       const time=[...td.querySelectorAll(".ptm")].filter(s=>!s.classList.contains("mustw")).map(s=>s.textContent.trim()).join(" ");
       const k=td.cloneNode(true); k.querySelectorAll(".ptm,.brk").forEach(s=>s.remove()); k.querySelectorAll("br").forEach(b=>b.replaceWith("\n"));
       let main=k.textContent.replace(/[⚠↳–]/g,"").split("\n").map(s=>s.trim()).filter(Boolean).join("\n"); if(/nogo/.test(td.className)) main="휴무";
