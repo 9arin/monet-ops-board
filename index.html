@@ -2144,6 +2144,58 @@ function printRota(){
     ${rotaHTML(pos,res,true)}<p class="small muted" style="margin:6px 0 0">${new Date().toLocaleDateString("ko-KR")} 뽑음</p></section>`;
   doPrint(html,`MONET100 근무표 ${dates[0]}~${dates[6].slice(5)}`,fitOnePage);
 }
+// 한 주 근무표를 이미지(PNG)로: 엑셀로 만든 평범한 근무표처럼 (흰 바탕 · 얇은 선 · 기본 글꼴, 내부 메모·경고는 빼요)
+async function saveRotaImage(){
+  const {res,pos}=coverage(), dates=weekDates(curWeek()), box=document.createElement("div"); box.innerHTML=rotaHTML(pos,res,true);
+  const txt=n=>[...n.childNodes].filter(c=>c.nodeType===3||!(c.classList&&(c.classList.contains("brk")||c.classList.contains("ptm")||c.classList.contains("small")))).map(c=>c.textContent).join("").replace(/[⚠↳]/g,"").trim();
+  const head=dates.map((dt,i)=>{ const th=box.querySelectorAll("table tr")[0].children[i+1];
+    return {dow:DAYS[dowOf(dt)],date:`${+dt.slice(5,7)}/${+dt.slice(8)}`,note:[...th.querySelectorAll(".mslbl")].map(s=>s.textContent.trim()).join(" · "),we:dowOf(dt)};});
+  const rows=[]; let skip=false;
+  [...box.querySelectorAll("table tr")].slice(1).forEach(tr=>{ const c=tr.className;
+    if(/plusrow|sum|under/.test(c)) return;
+    if(c.includes("sec")){ const th=tr.children[0], t=txt(th).replace(/\s+/g," "), gl=th.querySelector(".gl"); skip=/^OT · 시뮬/.test(t); if(skip) return;
+      rows.push({sec:gl?`${gl.textContent}조  ${t.slice(gl.textContent.length).trim()}`:t}); return; }
+    if(skip){ skip=false; return; }
+    const tds=[...tr.children]; rows.push({name:txt(tds[0]),cells:tds.slice(1).map(td=>{ const off=/offc|closed/.test(td.className);
+      const time=[...td.querySelectorAll(".ptm")].filter(s=>!s.classList.contains("mustw")).map(s=>s.textContent.trim()).join(" ");
+      const k=td.cloneNode(true); k.querySelectorAll(".ptm,.brk").forEach(s=>s.remove()); k.querySelectorAll("br").forEach(b=>b.replaceWith("\n"));
+      let main=k.textContent.replace(/[⚠↳–]/g,"").split("\n").map(s=>s.trim()).filter(Boolean).join("\n"); if(/nogo/.test(td.className)) main="휴무";
+      return {main,time,off}; })}); });
+  // 그리기
+  const S=2, F=`"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif`, M=28, NW=104, CW=146, W=M*2+NW+CW*7;
+  const cv=document.createElement("canvas"), g=cv.getContext("2d"), font=(px,b)=>`${b?"bold ":""}${px}px ${F}`;
+  const wrap=(t,w,px)=>{ g.font=font(px); const out=[]; String(t||"").split("\n").forEach(par=>{ let line=""; par.split(/(?<=\s)|(?=\()/).forEach(wd=>{ const tryL=line+wd; if(line&&g.measureText(tryL.trim()).width>w){ out.push(line.trim()); line=wd; } else line=tryL; }); if(line.trim()) out.push(line.trim()); }); return out; };
+  const L=13, LH=17, lay=rows.map(r=>{ if(r.sec) return {h:26}; const cl=r.cells.map(c=>({m:wrap(c.main,CW-12,L),t:c.time?wrap(c.time,CW-12,11):[]})); return {h:Math.max(34,...cl.map(x=>(x.m.length+x.t.length)*LH+12)),cl}; });
+  const HH=head.some(h=>h.note)?62:46, TOP=M+52, H=TOP+HH+lay.reduce((a,b)=>a+b.h,0)+M+8;
+  cv.width=W*S; cv.height=H*S; g.scale(S,S); g.fillStyle="#fff"; g.fillRect(0,0,W,H); g.textBaseline="middle";
+  const f=d=>`${d.slice(0,4)}. ${+d.slice(5,7)}. ${+d.slice(8)}.`;
+  g.fillStyle="#111"; g.font=font(20,true); g.fillText("MONET 100 근무표",M,M+10);
+  g.font=font(13); g.fillStyle="#444"; g.fillText(`${f(dates[0])} (월) ~ ${f(dates[6])} (일)`,M,M+34);
+  const line=(x1,y1,x2,y2,c)=>{ g.strokeStyle=c||"#bfbfbf"; g.lineWidth=1; g.beginPath(); g.moveTo(Math.round(x1)+.5,Math.round(y1)+.5); g.lineTo(Math.round(x2)+.5,Math.round(y2)+.5); g.stroke(); };
+  const cx=i=>M+NW+CW*i, center=(t,x,y,w)=>g.fillText(t,x+(w-g.measureText(t).width)/2,y);
+  // 머리줄
+  g.fillStyle="#f2f2f2"; g.fillRect(M,TOP,W-M*2,HH);
+  g.fillStyle="#111"; g.font=font(13,true); center("이름",M,TOP+HH/2,NW);
+  head.forEach((h,i)=>{ const x=cx(i); g.fillStyle=h.we===6?"#c00000":h.we===5?"#1f4e9c":"#111"; g.font=font(13,true); center(`${h.date} (${h.dow})`,x,TOP+(h.note?18:HH/2),CW);
+    if(h.note){ g.font=font(11); g.fillStyle="#555"; const ws=wrap(h.note,CW-10,11).slice(0,2); ws.forEach((t,j)=>center(t,x,TOP+36+j*13-(ws.length-1)*6+6,CW)); } });
+  let y=TOP+HH;
+  rows.forEach((r,ri)=>{ const h=lay[ri].h;
+    if(r.sec){ g.fillStyle="#e9eef5"; g.fillRect(M,y,W-M*2,h); g.fillStyle="#1d2b3a"; g.font=font(12,true); g.fillText(r.sec,M+10,y+h/2); }
+    else { g.fillStyle="#111"; g.font=font(13,true); center(r.name,M,y+h/2,NW);
+      r.cells.forEach((c,i)=>{ const x=cx(i), cl=lay[ri].cl[i]; if(c.off){ g.fillStyle="#f5f5f5"; g.fillRect(x+1,y+1,CW-1,h-1); }
+        const n=cl.m.length+cl.t.length; let ty=y+h/2-(n-1)*LH/2;
+        g.fillStyle=c.off?"#8a8a8a":"#111"; g.font=font(L); cl.m.forEach(t=>{ center(t,x,ty,CW); ty+=LH; });
+        g.fillStyle="#555"; g.font=font(11); cl.t.forEach(t=>{ center(t,x,ty,CW); ty+=LH; }); }); }
+    y+=h; line(M,y,W-M,y); });
+  // 세로선 · 테두리
+  line(M,TOP+HH,W-M,TOP+HH,"#8c8c8c"); let yy=TOP+HH; rows.forEach((r,ri)=>{ if(!r.sec) for(let i=0;i<=7;i++) line(cx(i),yy,cx(i),yy+lay[ri].h); yy+=lay[ri].h; });
+  for(let i=0;i<=7;i++) line(cx(i),TOP,cx(i),TOP+HH); g.strokeStyle="#6e6e6e"; g.lineWidth=1.2; g.strokeRect(M+.5,TOP+.5,W-M*2-1,y-TOP-1);
+  const name=`MONET100 근무표 ${+dates[0].slice(5,7)}월${+dates[0].slice(8)}일-${+dates[6].slice(5,7)}월${+dates[6].slice(8)}일.png`;
+  const blob=await new Promise(r=>cv.toBlob(r,"image/png")); if(!blob){ toast("이미지를 만들지 못했어요"); return; }
+  const file=new File([blob],name,{type:"image/png"});
+  if(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); return; }catch(e){ if(e&&e.name==="AbortError") return; } }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
 // A4 가로 한 장(여백 10mm → 277×190mm ≈ 1047×718px)에 다 들어가게 줄여요
 function fitOnePage(){
   const pa=$("#printArea"), sec=pa.querySelector(".p-sec"); if(!sec) return;
@@ -2448,7 +2500,7 @@ function staffHTML(){
         <div class="row" style="gap:6px"><select id="rotaAddFloor" aria-label="추가할 층" style="font-size:12px"><option value="fl4">4층</option><option value="fl3">3층</option></select><button class="btn small" id="rotaAddPerson" type="button">+ 인원 추가</button></div>
         <button class="btn small" id="slotEditBtn" type="button">${ui.slotEdit?"자리 시간 닫기":"자리 시간 바꾸기"}</button>
         ${closedBarHTML()}</div></details>`;
-    return `<div class="panel">${rotaHTML(pos,res,false,`<button class="btn small primary" id="rotaPrint" type="button" title="보고 있는 주를 A4 가로 한 장으로 인쇄하거나 PDF로 저장">인쇄</button>${more}`)}${slotEdit}</div>
+    return `<div class="panel">${rotaHTML(pos,res,false,`<button class="btn small primary" id="rotaPrint" type="button" title="보고 있는 주를 A4 가로 한 장으로 인쇄하거나 PDF로 저장">인쇄</button><button class="btn small" id="rotaImg" type="button" title="보고 있는 주를 이미지(PNG)로 저장">이미지 저장</button>${more}`)}${slotEdit}</div>
       ${fold("rota-map","요일별 배치도","자리마다 누가 서는지 도면에서",staffMap(res,extra))}
       ${fold("rota-night","야간 근무",`${NIGHT_TIME} · 알바 ${nc.alba}명`,nightHTML())}
       ${fold("rota-need","필요 인원 · 인건비",`매일 알바 ${DAILY_ALBA}명 · 월급 ${W(PAY_MONTHLY)}원`,`<div class="panel"><h3>필요 인원</h3>${plan}</div>${budgetHTML(L)}`)}`;
@@ -2541,6 +2593,7 @@ function bindStaff(){
     const c=state.settings.find(x=>x.id==="cfg-pos")||{id:"cfg-pos",pos:{}}; save("settings",{...c,pos:{...c.pos,[id]:{...(c.pos||{})[id],time:v.replace(/\s/g,"")}}}); });
   const seb=$("#slotEditBtn"); if(seb) seb.onclick=()=>{ui.slotEdit=!ui.slotEdit;render();}; // 근무표 화면에만 있어요
   const rpb=$("#rotaPrint"); if(rpb) rpb.onclick=printRota;
+  const rib=$("#rotaImg"); if(rib) rib.onclick=()=>saveRotaImage().catch(e=>{ console.error(e); toast("이미지를 만들지 못했어요"); });
   document.querySelectorAll("tr[data-slot]").forEach(tr=>tr.querySelectorAll("[data-sk]").forEach(el=>el.onchange=()=>{
     const cfg=state.settings.find(x=>x.id==="cfg-slots")||{id:"cfg-slots",slots:{}}; const id=tr.dataset.slot, k=el.dataset.sk;
     save("settings",{...cfg,slots:{...cfg.slots,[id]:{...(cfg.slots||{})[id],[k]:el.value.trim()}}}); }));
