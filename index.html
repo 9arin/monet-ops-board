@@ -1004,7 +1004,10 @@ const FIRST_END="2026-12-06"; // 첫 주(월~일) 끝
 const DAY_TIME={"2026-12-01":"11:00~20:00","2026-12-02":"11:00~20:00","2026-12-03":"09:30~18:30","2026-12-04":"11:00~20:00"}; // 12/3 프레스 데이: 9시 30분 출근 · 18시 30분 퇴근 (전원 근무는 아님)
 // 일 대신 근무 형태를 고르는 날: [값, 이름, 시간, 실제 근무시간(휴게 1시간 뺌)]. 칸에서 풀근무 · 미들타임 · 휴무 중에 골라요 (cfg-ovr days[날짜]["-shift"]={사람:값}, 안 고르면 풀근무)
 const SHIFT_DAYS={}; // 예: {"2026-12-04":[["full","풀근무","11:00~20:00",8],["mid","미들타임","12:30~19:30",6]]} — 12/4도 다시 역할 이름으로 골라요 (12월 1일 요청)
-const shiftOf=(dt,pid)=>{ const S=SHIFT_DAYS[dt]; if(!S) return null; const m=(ovrAll()[dt]||{})["-shift"]||{}; return S.find(s=>s[0]===m[pid])||S[0]; };
+// 12/6부터 보통 날은 일 이름 대신 근무 조를 골라요: 기본조(안 고르면) · 오픈조 · 야간조 · 휴무 (오후조는 없앴어요, 12월 6일 요청)
+const DAY_SHIFTS=[["base","기본조","11:00~20:00",8],["open","오픈조","10:30~19:30",8]], SHIFT_FROM="2026-12-06";
+const shiftList=dt=>SHIFT_DAYS[dt]||(dt>=SHIFT_FROM&&!ALL_HANDS.includes(dt)&&!DAY_TIME[dt]?DAY_SHIFTS:null);
+const shiftOf=(dt,pid)=>{ const S=shiftList(dt); if(!S) return null; const m=(ovrAll()[dt]||{})["-shift"]||{}; return S.find(s=>s[0]===m[pid])||S[0]; };
 const ALL_HANDS=["2026-12-01","2026-12-02","2026-12-04"]; // 12/1·2 OT·시뮬레이션, 12/4 VIP 데이 (12/3 프레스 데이는 이제 전원 근무 아님) · allHandsPlan: 역할 부여대로 자리 배치 // 프레스 데이·VIP 데이: 휴무 예외 · 알바 전원 필수 근무 (필수 휴무도 이날은 적용 안 함, 주 40시간 계산에서도 빼요) // 첫 주 (12/3~6): 앞의 이틀을 더해 주 5일이 되게 각자 하루씩 쉬어요
 const weekKey=date=>{ const d=new Date(date+"T00:00"); d.setDate(d.getDate()-((d.getDay()+6)%7)); return ymd(d); }; // 그 주 월요일
 const nightBase=()=>{ const nc=nightCfg(), ns=nightStats(); return `${nc.alba}x${ns.perWeek}:${ns.byDow.join(",")}`; };
@@ -2215,7 +2218,7 @@ function rotaHTML(pos,res,pr,actions){ // pr: 인쇄용 (버튼·편집 없이)
   const wk={}, wd={}; // wk: 그 주 합계, wd[id][i]: 날마다
   plans.forEach((pl,i)=>{ if(!open(dates[i])) return; const A=(id,h)=>{ wk[id]=(wk[id]||0)+h; (wd[id]=wd[id]||{})[i]=((wd[id]||{})[i]||0)+h; };
     const dt=dates[i], seen=new Set(), H=(id,x)=>{ seen.add(id); A(id,netH(pTime(dt,x,id))); };
-    if(SHIFT_DAYS[dt]&&pl.working){ pl.working.forEach(id=>A(id,shiftOf(dt,id)[3])); return; } // 풀근무 8시간 · 미들타임 6시간
+    if(shiftList(dt)&&pl.working){ pl.working.forEach(id=>A(id,shiftOf(dt,id)[3])); pl.crew.forEach(p=>A(p.id,NIGHT_H)); return; } // 풀근무 8시간 · 미들타임 6시간
     (pl.prep||[]).forEach(p=>A(p.id,8)); pos.forEach(x=>{ const c=pl.cells[x.id]; if(c.who) H(c.who.id,x); (pl.plus[x.id]||[]).forEach(p=>H(p.id,x)); });
     if(pl.allHands){ pl.working.forEach(id=>{ if(!seen.has(id)) A(id,netH(DAY_TIME[dt])); }); return; } /* 전원 근무일: 그날 시간 (12/1·2 11~20시, 12/4는 풀근무·미들타임) */ pl.extras.forEach(p=>A(p.id,personNet(p,pos))); pl.crew.forEach(p=>A(p.id,NIGHT_H)); });
   const over=p=>p&&(wk[p.id]||0)>MAX_H;
@@ -2246,10 +2249,11 @@ function rotaHTML(pos,res,pr,actions){ // pr: 인쇄용 (버튼·편집 없이)
   const cellOf=(p,dt,i,grp)=>{ if(!open(dt)) return closed; const pl=plans[i]; if(pl.closed) return closed;
     if(pl.prep) return pl.prep.some(q=>q.id===p.id)?`<td class="nt">OT·시뮬</td>`:nogoOn(p,dt)?`<td class="offc nogo">불가</td>`:`<td class="offc">휴무</td>`;
     const j=jobAt(pl,p), key=`${dt}|p|${p.id}`, night=pl.crew.some(q=>q.id===p.id);
-    if(SHIFT_DAYS[dt]&&pl.working){ const on=pl.working.has(p.id), s=on&&shiftOf(dt,p.id), lbl=s?s[1]:"휴무", tt=s?`<span class="ptm num">${s[2]}</span>`:""; // 이날은 일 대신 풀근무 · 미들타임
-      if(pr) return `<td class="${on?"":"offc"}">${lbl}${tt}</td>`;
-      if(ui.editCell===key) return `<td class="editing"><select data-pshift="${key}" aria-label="${esc(pname(p))} ${+dt.slice(5,7)}/${+dt.slice(8)} 근무 형태"><option value="-off" ${on?"":"selected"}>휴무</option>${SHIFT_DAYS[dt].map(x=>`<option value="${x[0]}" ${s&&s[0]===x[0]?"selected":""}>${x[1]} (${x[2]})</option>`).join("")}</select><button type="button" class="linkbtn small" data-celldone>닫기</button></td>`;
-      return `<td class="${on?"":"offc"}"><button class="cellbtn" data-cell="${key}" title="눌러서 풀근무 · 미들타임 · 휴무 고르기">${lbl}</button>${tt}</td>`; }
+    if(shiftList(dt)&&pl.working){ const S=shiftList(dt), on=pl.working.has(p.id), s=on&&shiftOf(dt,p.id), lbl=s?s[1]:night?"야간조":nogoOn(p,dt)?"불가":"휴무", tt=s?`<span class="ptm num">${s[2]}</span>`:"", nt2=night&&s?`<span class="ptm nightm">+ 야간</span>`:""; // 이날은 일 대신 근무 조 (오픈조 · 기본조 · 야간조)
+      const cls2=s?"":night?"nt":nogoOn(p,dt)?"offc nogo":"offc";
+      if(pr) return `<td class="${cls2}">${lbl}${tt}${nt2}</td>`;
+      if(ui.editCell===key) return `<td class="editing"><select data-pshift="${key}" aria-label="${esc(pname(p))} ${+dt.slice(5,7)}/${+dt.slice(8)} 근무 조"><option value="-off" ${s||night?"":"selected"}>${nogoOn(p,dt)?"불가 (쉬어요)":"휴무"}</option>${S.slice().sort((a,b)=>a[2].localeCompare(b[2])).map(x=>`<option value="${x[0]}" ${s&&s[0]===x[0]?"selected":""}>${x[1]} (${x[2]})</option>`).join("")}<option value="-night" ${night&&!s?"selected":""}>야간조 (${NIGHT_TIME})</option></select><button type="button" class="linkbtn small" data-celldone>닫기</button></td>`;
+      return `<td class="${cls2}"><button class="cellbtn" data-cell="${key}" title="눌러서 오픈조 · 기본조 · 야간조 · 휴무 고르기">${lbl}</button>${tt}${nt2}</td>`; }
     const tm=j&&pTimeSet(dt,j.x,p.id)?`<span class="ptm num">${esc(pTime(dt,j.x,p.id).replace(/,/g," · "))}</span>`:"";
     const mw=(j||night)&&nogoOn(p,dt)?`<span class="ptm mustw" title="역할 부여에서 근무 불가로 고른 날이에요">⚠ 근무 불가 날</span>`:"";
     const nt=night&&j?`<span class="ptm nightm">+ 야간</span>`:"", lbl=j?esc(jobName(j.x.label)):night?"야간 근무":nogoOn(p,dt)?"불가":"휴무";
@@ -2307,7 +2311,7 @@ function payLedger(){
   for(let d=WORK_FROM;d<=OPEN_TO;d=addDay(d,1)){ const pl=dayPlan(ctx,d), k=d.slice(0,7), m=M(k); if(!pl.closed) m.open++; m.cal=(m.cal||0)+1; m.from=m.from||d; m.to=d; // 휴관일은 기준 근무일에서 빼요 (월급 그대로)
     const add=(id,u,night)=>{ const o=P(id); o.m[k]=(o.m[k]||0)+u; if(night){ o.nights++; m.nights++; } else { o.days++; m.days++; } };
     const u=1, uh=(x,id)=>netH(pTime(d,x,id))/8; // 근무 1일 = 8시간 (시간을 줄이거나 나눈 칸은 그만큼만)
-    if(SHIFT_DAYS[d]&&pl.working) pl.working.forEach(id=>add(id,shiftOf(d,id)[3]/8)); // 풀근무 8시간 · 미들타임 6시간
+    if(shiftList(d)&&pl.working) pl.working.forEach(id=>add(id,shiftOf(d,id)[3]/8)); // 풀근무 8시간 · 미들타임 6시간
     else ctx.pos.forEach(x=>{ const c=pl.cells[x.id]; if(c.who) add(c.who.id,uh(x,c.who.id)); (pl.plus&&pl.plus[x.id]||[]).forEach(p=>add(p.id,uh(x,p.id))); });
     pl.extras.forEach(p=>add(p.id,u)); pl.crew.forEach(p=>add(p.id,NIGHT_W,true)); (pl.prep||[]).forEach(p=>add(p.id,u)); }
   const std=k=>months[k].open*WORK_DAYS/7, dim=k=>new Date(+k.slice(0,4),+k.slice(5),0).getDate();
@@ -2384,15 +2388,17 @@ function bindRota(){
   document.querySelectorAll("[data-plusrm]").forEach(b=>b.onclick=()=>{ const [dt,pid,who]=b.dataset.plusrm.split("|");
     ovPut(dt,day=>{ const L=(day[pid+"+"]||[]).filter(x=>x!==who); if(L.length) day[pid+"+"]=L; else delete day[pid+"+"]; }); });
   document.querySelectorAll("[data-celldone]").forEach(b=>b.onclick=()=>{ ui.editCell=null; render(); });
+  // 야간: 고르면 넣고, 다른 걸 고르면 빼요
+  const setNight=(dt,pid,on)=>{ const c=nightCfg(), crews=nightCrews().crews, cur=(crews[dt]||[]).map(q=>q.id), inN=cur.includes(pid);
+    if(on===inN) return; const crew={...(c.crew||{})}, no={...(c.nocrew||{})}, dates=c.dates.includes(dt)?c.dates:[...c.dates,dt].sort();
+    crew[dt]=on?[...cur,pid]:cur.filter(id=>id!==pid);
+    no[dt]=((no[dt]||[]).filter(id=>id!==pid)).concat(on?[]:[pid]); if(!no[dt].length) delete no[dt];
+    save("settings",{...c,id:"cfg-night",dates,crew,nocrew:no}); };
   // 사람 칸: 그날 맡을 일 고르기 (휴무 / 일 / 다른 사람과 같이). 원래 자리 사람과는 맞바꿔요
   document.querySelectorAll("[data-pjob]").forEach(sel=>{ sel.onchange=()=>{ const [dt,,pid]=sel.dataset.pjob.split("|"), p=alba().find(q=>q.id===pid); if(!p) return;
       const nightPick=sel.value==="-night", v=nightPick?"-off":sel.value;
-      { const c=nightCfg(), crews=nightCrews().crews, cur=(crews[dt]||[]).map(q=>q.id), inN=cur.includes(pid); // 야간: 고르면 넣고, 다른 걸 고르면 빼요
-        if(nightPick&&!mustOK(dt,pid)){ render(); return; }
-        if(nightPick!==inN){ const crew={...(c.crew||{})}, no={...(c.nocrew||{})}, dates=c.dates.includes(dt)?c.dates:[...c.dates,dt].sort();
-          crew[dt]=nightPick?[...cur,pid]:cur.filter(id=>id!==pid);
-          no[dt]=((no[dt]||[]).filter(id=>id!==pid)).concat(nightPick?[]:[pid]); if(!no[dt].length) delete no[dt];
-          save("settings",{...c,id:"cfg-night",dates,crew,nocrew:no}); } }
+      if(nightPick&&!mustOK(dt,pid)){ render(); return; }
+      setNight(dt,pid,nightPick);
       if(v!=="-off"&&!mustOK(dt,pid)){ render(); return; }
       const pl=dayPlan(planCtx(),dt), x0=positions().find(y=>pl.cells[y.id]&&pl.cells[y.id].who&&pl.cells[y.id].who.id===pid), k0=!x0&&Object.keys(pl.plus||{}).find(id=>pl.plus[id].some(q=>q.id===pid));
       const xid=v, mode=v!=="-off"&&pl.cells[xid]&&pl.cells[xid].who&&pl.cells[xid].who.id!==pid?"plus":""; // 고른 일: 비어 있으면 그 자리에, 사람이 있으면 같이 (아무도 밀려나지 않아요)
@@ -2408,11 +2414,18 @@ function bindRota(){
         else day[xid]=pid; });
       toast(nightPick?"야간 근무로 넣었어요":v==="-off"?"휴무로 바꿨어요":"맡을 일을 바꿨어요"); };
     sel.onblur=()=>setTimeout(()=>{ if(ui.editCell===sel.dataset.pjob&&!inCellNow(sel)){ ui.editCell=null; render(); } },150); });
-  document.querySelectorAll("[data-pshift]").forEach(sel=>{ sel.onchange=()=>{ const [dt,,pid]=sel.dataset.pshift.split("|"), v=sel.value; // 풀근무 · 미들타임 · 휴무
+  document.querySelectorAll("[data-pshift]").forEach(sel=>{ sel.onchange=()=>{ const [dt,,pid]=sel.dataset.pshift.split("|"), v=sel.value, S=shiftList(dt)||[], p=alba().find(q=>q.id===pid); if(!p) return; // 오픈조 · 기본조 · 야간조 · 휴무
+      const nightPick=v==="-night", work=v!=="-off"&&!nightPick;
+      if((nightPick||work)&&!mustOK(dt,pid)){ render(); return; }
+      setNight(dt,pid,nightPick);
+      const pl=dayPlan(planCtx(),dt), wasOn=pl.working&&pl.working.has(pid);
+      const seat=work&&!wasOn&&(positions().find(x=>canDo(p,x)&&!optSeat(x)&&pl.cells[x.id]&&!pl.cells[x.id].who)||positions().find(x=>canDo(p,x)&&pl.cells[x.id])); // 쉬던 사람을 넣으면 자기 조의 빈자리(없으면 같이)에 넣어요
       ovPut(dt,day=>{ const offL=(Array.isArray(day["-off"])?day["-off"]:[]).filter(i=>i!==pid), sh={...(day["-shift"]||{})};
-        if(v==="-off"){ offL.push(pid); delete sh[pid]; } else if(v==="full") delete sh[pid]; else sh[pid]=v;
+        if(!work){ offL.push(pid); delete sh[pid]; Object.keys(day).forEach(k=>{ if(k.endsWith("+")&&Array.isArray(day[k])){ const L=day[k].filter(i=>i!==pid); if(L.length) day[k]=L; else delete day[k]; } else if(day[k]===pid) day[k]="-"; }); }
+        else { if(S[0]&&v===S[0][0]) delete sh[pid]; else sh[pid]=v;
+          if(seat){ if(!pl.cells[seat.id].who) day[seat.id]=pid; else { const L=Array.isArray(day[seat.id+"+"])?day[seat.id+"+"]:[]; if(!L.includes(pid)) day[seat.id+"+"]=[...L,pid]; } } }
         if(offL.length) day["-off"]=offL; else delete day["-off"]; if(Object.keys(sh).length) day["-shift"]=sh; else delete day["-shift"]; });
-      toast(v==="-off"?"휴무로 바꿨어요":"근무 형태를 바꿨어요"); };
+      toast(nightPick?"야간조로 넣었어요":!work?"휴무로 바꿨어요":"근무 조를 바꿨어요"); };
     sel.onblur=()=>setTimeout(()=>{ if(ui.editCell===sel.dataset.pshift&&!inCellNow(sel)){ ui.editCell=null; render(); } },150); });
   // 칸 안에서 사람마다 근무 시간 (나눠서 넣고 빼기)
   const hm=m=>`${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`;
@@ -2617,7 +2630,7 @@ async function attLoad(force){ const k=lsGet(ATT_LS); if(!k) return; const wk=at
 function attPlanned(pl,p,dt){ // 근무표의 그날 예정 시간
   if(!pl||pl.closed) return null; const out=[];
   if(pl.prep){ if(pl.prep.some(q=>q.id===p.id)) out.push(DAY_TIME[dt]||"OT·시뮬"); }
-  else if(SHIFT_DAYS[dt]&&pl.working){ if(pl.working.has(p.id)) out.push(shiftOf(dt,p.id)[2]); }
+  else if(shiftList(dt)&&pl.working){ if(pl.working.has(p.id)) out.push(shiftOf(dt,p.id)[2]); }
   else { const pos=positions(); const x=pos.find(y=>pl.cells[y.id]&&pl.cells[y.id].who&&pl.cells[y.id].who.id===p.id)||pos.find(y=>(pl.plus&&pl.plus[y.id]||[]).some(q=>q.id===p.id));
     if(x) out.push(pTime(dt,x,p.id)); else if(pl.allHands&&pl.working&&pl.working.has(p.id)) out.push(DAY_TIME[dt]||""); }
   if((pl.crew||[]).some(q=>q.id===p.id)) out.push("야간 "+NIGHT_TIME);
