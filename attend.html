@@ -142,11 +142,16 @@ let people=[], idle=null;
 function tick(){ const d=new Date(); $("#clk").textContent=hm(d); $("#dte").textContent=`${d.getMonth()+1}월 ${d.getDate()}일 (${DAYS[d.getDay()]})`; }
 setInterval(tick,1000); tick();
 function note(t){ const m=$("#msg"); m.hidden=!t; m.textContent=t||""; }
-const isDown=e=>!!e&&/fetch|network|egress|quota|restricted/i.test(String(e.message||e));
+const isDown=e=>!!e&&/fetch|network|load failed|egress|quota|restricted|timed? ?out|abort/i.test(String(e.message||e));
 const ERR={pin:"비밀번호가 맞지 않아요.",nopin:"비밀번호가 아직 없어요. 닫고 이름을 다시 눌러 정해 주세요.",format:"숫자 4자리로 정해 주세요.",locked:"여러 번 틀려서 10분 동안 잠겼어요. 관리자에게 말해 주세요.",
-  already_in:"이미 출근했어요.",not_in:"출근 기록이 없어요. 먼저 출근을 눌러 주세요.",kiosk:"이 태블릿 등록이 풀렸어요. 관리자가 다시 등록해 주세요.",admin:"관리자 비밀번호가 맞지 않아요."};
+  already_in:"이미 출근했어요.",not_in:"출근 기록이 없어요. 먼저 출근을 눌러 주세요.",kiosk:"이 태블릿 등록이 풀렸어요. 관리자가 다시 등록해 주세요.",admin:"관리자 비밀번호가 맞지 않아요.",
+  down:"인터넷 연결이 잠깐 끊겼어요. 출근 또는 퇴근을 한 번 더 눌러 주세요.",server:"서버가 잠깐 응답하지 않았어요. 한 번 더 눌러 주세요."};
 
-async function call(fn,args){ const {data,error}=await db.rpc(fn,args); if(error) return {error:isDown(error)?"down":"server",detail:error.message}; return data||{}; }
+// 태블릿이 막 깨어났을 때 첫 연결이 자주 실패해요 → 연결 문제면 잠깐 기다렸다가 두 번까지 다시 보내요
+async function call(fn,args){ let last=null;
+  for(let i=0;i<3;i++){ if(i) await new Promise(r=>setTimeout(r,700*i));
+    try{ const {data,error}=await db.rpc(fn,args); if(!error) return i&&data?Object.assign({},data,{_retried:true}):data||{}; last=error; if(!isDown(error)&&!/^5\d\d$/.test(String(error.code||error.status||""))) break; }catch(e){ last=e; } }
+  return {error:isDown(last)?"down":"server",detail:String(last&&last.message||last)}; }
 
 async function load(){
   const t=lsGet(TOK); if(!t){ showReg(); return; }
@@ -222,6 +227,7 @@ function openPerson(p){ if(!p) return; let pin="", busy=false, shown=-1, flashT=
     if(pin.length<4){ upd("비밀번호 4자리를 먼저 눌러 주세요."); return; } busy=true; upd("확인 중…");
     if(a==="mine"){ const r=await call("att_mine",{token:lsGet(TOK),pid:p.id,pin}); busy=false; if(r.error){ fail(r); return; } showMine(p,r.logs||[]); return; }
     const r=await call("att_punch",{token:lsGet(TOK),pid:p.id,pin,kind:a}); busy=false;
+    if(!r.ok&&r._retried&&(r.error==="already_in"||r.error==="not_in")){ pin=""; shown=-1; upd("연결이 끊겼다 이어지는 사이에 이미 기록된 것 같아요. 닫고 이름 옆 상태를 확인해 주세요."); return; }
     if(!r.ok){ fail(r); return; }
     showDone(p,r); };
   upd("");
@@ -258,6 +264,9 @@ async function checkUpdate(){ if(!$("#pop").hidden||Date.now()-lastTouch<60000) 
     if(src&&src!==MY_SRC&&$("#pop").hidden) location.replace(location.pathname+"?v="+Date.now()); }catch(e){} }
 setInterval(checkUpdate,5*60000);
 load(); setInterval(()=>{ if($("#pop").hidden&&lsGet(TOK)) load(); },60000); // 1분마다 출근 상태만 새로
+// 화면이 꺼졌다 켜지면(잠자기 → 깨어남) 바로 명단 · 상태를 새로 불러와요
+let lastWake=0; const wake=()=>{ if(document.visibilityState!=="visible"||Date.now()-lastWake<5000) return; lastWake=Date.now(); if($("#pop").hidden&&lsGet(TOK)) load(); };
+document.addEventListener("visibilitychange",wake); addEventListener("pageshow",wake); addEventListener("focus",wake); addEventListener("online",wake);
 </script>
 </body>
 </html>
