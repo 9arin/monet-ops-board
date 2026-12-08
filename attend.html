@@ -147,10 +147,11 @@ const ERR={pin:"비밀번호가 맞지 않아요.",nopin:"비밀번호가 아직
   already_in:"이미 출근했어요.",not_in:"출근 기록이 없어요. 먼저 출근을 눌러 주세요.",kiosk:"이 태블릿 등록이 풀렸어요. 관리자가 다시 등록해 주세요.",admin:"관리자 비밀번호가 맞지 않아요.",
   down:"인터넷 연결이 잠깐 끊겼어요. 출근 또는 퇴근을 한 번 더 눌러 주세요.",server:"서버가 잠깐 응답하지 않았어요. 한 번 더 눌러 주세요."};
 
-// 태블릿이 막 깨어났을 때 첫 연결이 자주 실패해요 → 연결 문제면 잠깐 기다렸다가 두 번까지 다시 보내요
+// 태블릿이 막 깨어났을 때 첫 연결이 자주 실패하거나 대답 없이 멈춰요 → 6초 넘으면 끊고, 연결 문제면 잠깐 기다렸다가 두 번까지 다시 보내요
 async function call(fn,args){ let last=null;
   for(let i=0;i<3;i++){ if(i) await new Promise(r=>setTimeout(r,700*i));
-    try{ const {data,error}=await db.rpc(fn,args); if(!error) return i&&data?Object.assign({},data,{_retried:true}):data||{}; last=error; if(!isDown(error)&&!/^5\d\d$/.test(String(error.code||error.status||""))) break; }catch(e){ last=e; } }
+    try{ const ac=typeof AbortController!=="undefined"?new AbortController():null; let q=db.rpc(fn,args); if(ac&&q.abortSignal) q=q.abortSignal(ac.signal); let tm;
+      const {data,error}=await Promise.race([q,new Promise(r=>{ tm=setTimeout(()=>{ try{ac&&ac.abort();}catch(e){} r({error:{message:"timed out"}}); },6000); })]).finally(()=>clearTimeout(tm)); if(!error) return i&&data?Object.assign({},data,{_retried:true}):data||{}; last=error; if(!isDown(error)&&!/^5\d\d$/.test(String(error.code||error.status||""))) break; }catch(e){ last=e; } }
   return {error:isDown(last)?"down":"server",detail:String(last&&last.message||last)}; }
 
 async function load(){
