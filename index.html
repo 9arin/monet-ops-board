@@ -1086,7 +1086,7 @@ function syncRoster(){
       const q=si>=0?move(spare.splice(si,1)[0],g):{id,code:"R"+(++n),order:++ord,name:"",status:"모집 중",memo:"",group:g.id,slot:"",off:[]};
       changed.set(q.id,true); mem[g.id].push(q); } });
   spare.splice(0).forEach(p=>{ const g=zones.filter(z=>z.floor===floorOf(p)).concat(zones).sort((a,b)=>(mem[a.id].length/need[a.id])-(mem[b.id].length/need[b.id]))[0]; mem[g.id].push(move(p,g)); });
-  const drop=[], blank=p=>!p.name&&!p.memo&&(p.status||"모집 중")==="모집 중"&&!p.idFile&&!p.bankFile&&!p.profile&&!p.manual;
+  const drop=[], blank=p=>String(p.id).startsWith("p-auto-")&&!p.name&&!p.memo&&(p.status||"모집 중")==="모집 중"&&!p.idFile&&!p.bankFile&&!p.profile&&!p.manual;
   zones.forEach(g=>{ mem[g.id].slice().sort((a,b)=>(b.order||0)-(a.order||0)).forEach(p=>{ if(mem[g.id].length>target[g.id]&&blank(p)){ mem[g.id]=mem[g.id].filter(x=>x!==p); drop.push(p.id); changed.delete(p.id); } }); });
   // 고정·대체, 고정 자리
   zones.forEach(g=>{ const P=need[g.id]; let m=mem[g.id];
