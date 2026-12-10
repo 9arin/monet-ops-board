@@ -2723,7 +2723,7 @@ function bindAssign(){
   $("#addStaff").onsubmit=e=>{e.preventDefault();
     const [g,kind]=$("#ns-role").value.split(":"); const ppl=alba();
     const n=Math.max(0,...ppl.map(p=>parseInt(String(p.code||"").replace(/\D/g,""))||0))+1;
-    save("staff",{id:uid("p"),code:"R"+n,order:Math.max(0,...ppl.map(p=>p.order||0))+1,kind,slot:"",group:g,name:"",status:"모집 중",off:[]}); toast("자리를 추가했어요. 역할과 사람을 골라 주세요");};
+    save("staff",{id:uid("p"),code:"R"+n,order:Math.max(0,...ppl.map(p=>p.order||0))+1,kind,slot:"",group:g,name:"",status:"모집 중",off:[],manual:true}); toast("자리를 추가했어요. 역할과 사람을 골라 주세요");};
 }
 function bindPeople(){
   bindLock();
