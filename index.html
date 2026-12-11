@@ -1557,6 +1557,7 @@ const WORK_DAYS=5; // 알바 주 근무일 (최대)
 const DAILY_ALBA=11; // 매일 딱 이 인원 (운영매니저 제외)
 const isMgr=p=>p.kind==="관리자";
 const alba=()=>state.staff.filter(p=>!isMgr(p));
+const mgrs=()=>state.staff.filter(isMgr).sort((a,b)=>(a.id==="p-MGR"?-1:b.id==="p-MGR"?1:(a.order||0)-(b.order||0))); // 관리자 (알바 근무표와 따로, 매일 근무)
 
 /* ---------- render ---------- */
 // 추가 칸(물품·할 일·인원 추가 등)에 쓰던 글자는 화면을 다시 그려도 남겨요. 추가 버튼을 누르면 비워요
@@ -2211,7 +2212,7 @@ function fitOnePage(){
 }
 function closedBarHTML(){ return `<div class="row small" style="gap:6px"><span class="muted">휴관일</span>${closedDays().slice().sort().map(d=>`<span class="chip mchip">${+d.slice(5,7)}/${+d.slice(8)} (${DAYS[dowOf(d)]})<button class="x" data-closedrm="${d}" aria-label="휴관 취소">×</button></span>`).join("")}<input type="date" id="closedAdd" min="${OPEN_FROM}" max="${OPEN_TO}" style="font-size:12px" aria-label="휴관일 추가"></div>`; }
 function rotaHTML(pos,res,pr,actions){ // pr: 인쇄용 (버튼·편집 없이)
-  const mgr=state.staff.find(isMgr), mon=curWeek(), dates=weekDates(mon), open=dt=>dt>=WORK_FROM&&dt<=OPEN_TO;
+  const mgr=mgrs()[0], mgrNames=mgrs().map(m=>pname(m)||"매니저").join(" · "), mon=curWeek(), dates=weekDates(mon), open=dt=>dt>=WORK_FROM&&dt<=OPEN_TO;
   const ctx=planCtx(), plans=dates.map(dt=>dayPlan(ctx,dt));
   // 그 주 근무일 (주간+야간) → 5일 넘으면 빨간 테두리
   // 그 주 근무시간 (주간: 자리 시간에서 휴게 1시간 뺌, 야간 3시간) → 40시간 넘으면 빨간 테두리
@@ -2274,7 +2275,7 @@ function rotaHTML(pos,res,pr,actions){ // pr: 인쇄용 (버튼·편집 없이)
   if(false) body+=sec(`이번 주 ${MAX_H}시간 미만`,"여유 있는 사람 · 야간이나 빈자리에 넣을 수 있어요")+`<tr class="under"><td class="rl">${under.length}명</td><td colspan="7" style="text-align:left">${under.map(o=>`<span class="chip uchip">${esc(pname(o.p))} <span class="num muted">${+o.h.toFixed(1)}h · ${Math.round(o.h/8*10)/10}일</span></span>`).join(" ")}</td></tr>`;
   const anyNight=plans.some((pl,i)=>open(dates[i])&&nightCfg().dates.includes(dates[i]));
   if(anyNight) body+=sec(`야간 ${NIGHT_TIME}`,"")+`<tr class="night"><td class="rl">야간</td>${dates.map((dt,i)=>nightCfg().dates.includes(dt)?`<td class="nt">${[mgr?`<b>${esc(pname(mgr)||"매니저")}</b>`:"",...plans[i].crew.map(p=>`<span class="${over(p)?"overtxt":""}">${esc(pname(p))}</span>`)].filter(Boolean).join("<br>")}</td>`:`<td></td>`).join("")}</tr>`;
-  body+=`<tr class="mgrrow"><td class="rl">매니저</td>${dates.map(dt=>open(dt)?`<td>${esc(mgr?pname(mgr)||"매니저":"매니저")}</td>`:closed).join("")}</tr>`;
+  body+=`<tr class="mgrrow"><td class="rl">관리자</td>${dates.map(dt=>open(dt)?`<td>${esc(mgrNames||"매니저")}</td>`:closed).join("")}</tr>`;
   body+=`<tr class="sum"><td class="rl">인원</td>${dates.map((dt,i)=>{ if(!open(dt)) return closed; const t=Object.values(plans[i].cells).filter(c=>c.who).length, n=plans[i].crew.length;
     if(plans[i].prep) return `<td class="ok">전원 ${plans[i].prep.length}</td>`;
     if(plans[i].allHands) return `<td class="ok">전원 ${plans[i].working.size}</td>`;
@@ -2341,7 +2342,7 @@ function mustCal(p){
 }
 // 야간: 달력에서 날짜를 눌러 여러 날 고르기 (전시 기간 안)
 function nightHTML(){
-  const nc=nightCfg(), {crews,total}=nightCrews(), mgr=state.staff.find(isMgr), sel=new Set(nc.dates);
+  const nc=nightCfg(), {crews,total}=nightCrews(), mgr=mgrs()[0], sel=new Set(nc.dates);
   const mon=ui.calMonth||(nc.dates[0]||OPEN_FROM).slice(0,7), [y,m]=mon.split("-").map(Number);
   const first=new Date(y,m-1,1), lead=(first.getDay()+6)%7, last=new Date(y,m,0).getDate();
   const cells=[]; for(let i=0;i<lead;i++) cells.push(`<span></span>`);
@@ -2472,7 +2473,7 @@ function staffMap(res,extra){
 // 인원 명단(프로필 h-): 이름·연락처·성별·사진·경력 + 신분증·통장·서류(잠금 암호화). 역할 부여 줄(p-)이 profile로 이어져요
 const person=id=>state.people.find(h=>h.id===id);
 const personOf=p=>p&&p.profile?person(p.profile):null;
-const assignedTo=h=>alba().find(p=>p.profile===h.id);
+const assignedTo=h=>alba().find(p=>p.profile===h.id)||mgrs().find(p=>p.profile===h.id);
 const avatar=(h,cls)=>`<span class="pfav ${cls||""}">${h&&h.photo?`<img src="${esc(h.photo)}" alt="">`:esc(((h&&h.name)||"?").trim().slice(0,1)||"?")}</span>`;
 const STAFF_SUBS=[["rota","근무표"],["assign","역할 부여"],["people","인원 명단"],["att","출퇴근"]];
 // 예전에 역할 줄에 바로 적던 이름·신분증·통장 → 인원 명단으로 한 번 옮겨요
@@ -2486,7 +2487,7 @@ function migratePeople(){
 function staffHTML(){
   if(!loaded.staff) return loadingOrEmpty("staff","");
   const {res,extra,pos}=coverage();
-  const ppl=alba(), mgr=state.staff.find(isMgr);
+  const ppl=alba(), mgr=mgrs()[0];
   const tg=needTargets(pos).target, nc=nightCfg(), L=payLedger(), W=v=>Math.round(v).toLocaleString("ko-KR");
   const P=g=>pos.filter(x=>x.group===g.id).length, N=g=>tg[g.id]||0, M=g=>ppl.filter(p=>pgroup(p)===g.id).length;
   const shown=ALLG.filter(g=>P(g)||M(g));
@@ -2548,7 +2549,9 @@ function staffHTML(){
     const roles=ALLG.map(g=>`<option value="${g.id}:담당">${g.name} · 고정</option><option value="${g.id}:대타">${g.name} · 대체</option>`).join("");
     return `<div class="panel"><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">역할 부여</h3><span class="small muted">월급 모두 ${W(PAY_MONTHLY)}원 · 주 ${WORK_DAYS}일 ${MAX_H}시간</span></div>
     <p class="help small muted noprint" style="margin:6px 0 10px">역할을 누르면 고를 수 있어요(여러 개). 사람은 인원 명단에서 골라요.${free.length?` <b>자리 없는 사람 ${free.length}명</b>: ${free.map(h=>esc(h.name||"이름 없음")).join(", ")}`:""}</p>
-    <div class="row mgrline"><b>운영매니저</b><input id="mgrName" value="${esc(mgr?mgr.name:"")}" placeholder="이름" aria-label="운영매니저 이름" style="max-width:180px"><span class="small muted">매일 근무</span></div>
+    <div class="group-h"><h4>관리자 <span class="muted small">${mgrs().length}명 · 매일 근무 · 알바 근무표·출퇴근 태블릿에는 안 들어가요</span></h4></div>
+    <div class="mgrlist">${mgrs().map(m=>`<div class="row mgrline">${avatar(personOf(m))}<input data-mgrname="${m.id}" value="${esc(m.name||"")}" placeholder="이름" aria-label="관리자 이름" style="max-width:180px"><button class="x" data-mgrdel="${m.id}" aria-label="관리자에서 빼기">${ui.confirmDel===m.id?"삭제?":"×"}</button></div>`).join("")}
+      <div class="row mgrline noprint"><select id="mgrAdd" aria-label="관리자 추가" style="max-width:260px"><option value="">+ 관리자 추가</option><option value="__new">새 이름으로 추가</option>${ppl.filter(p=>p.name).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ko")).map(p=>`<option value="${p.id}">${esc(p.name)} (알바에서 옮기기)</option>`).join("")}</select></div></div>
     ${byG}
     <form class="addform three noprint" id="addStaff"><label class="f">구역<select id="ns-role">${roles}</select></label>
       <span></span><button class="btn primary" type="submit">자리 추가</button></form></div>`;
@@ -2559,7 +2562,7 @@ function staffHTML(){
     if(!unlocked()) return `<div class="pdoc"><b>${label}</b><span class="small ${has?"":"muted"}">${has?"🔒 올려 둠":"없음"}</span></div>`;
     return `<div class="pdoc"><b>${label}</b>${has?`<span class="row" style="flex-wrap:nowrap"><button class="linkbtn small" data-hview="${k}">보기</button><button class="x" data-hdel="${k}" aria-label="${label} 지우기">×</button></span>`:`<div class="drop pdrop" data-hdrop="${k}">끌어다 놓기 · 눌러서 고르기 · 붙여넣기</div>`}</div>`; };
   const pcard=h=>{ const a=assignedTo(h), open=ui.personOpen===h.id, g=a&&ALLG.find(x=>x.id===pgroup(a)), docs=h.docs||[];
-    const where=a?`${g?g.name+" · ":""}${(rolesOf(a).length?rolesOf(a).join(", "):jobOf(a))||pname(a)}`:"";
+    const where=a&&isMgr(a)?"관리자":a?`${g?g.name+" · ":""}${(rolesOf(a).length?rolesOf(a).join(", "):jobOf(a))||pname(a)}`:"";
     const head=`<button type="button" class="pc-head" data-popen aria-expanded="${open}">${avatar(h,"big")}<span class="pc-main"><b>${esc(h.name||"이름 없음")}</b><span class="small muted">${[h.gender,h.phone].filter(Boolean).map(esc).join(" · ")||"연락처 없음"}</span></span>
       <span class="pc-tags">${a?`<span class="pill pc-on">${esc(where)}</span>`:`<span class="pill pc-off">자리 없음</span>`}<span class="small muted">${[h.idFile?"신분증":"",h.bankFile?"통장":"",docs.length?`서류 ${docs.length}`:""].filter(Boolean).join(" · ")}</span></span><span class="muted" aria-hidden="true">${open?"▴":"▾"}</span></button>`;
     if(!open) return `<div class="pcard" data-pid="${h.id}">${head}</div>`;
@@ -2719,7 +2722,13 @@ function bindAssign(){
   document.querySelectorAll("tr[data-mfor]").forEach(tr=>{ const p=()=>state.staff.find(x=>x.id===tr.dataset.mfor);
     tr.querySelectorAll("[data-mday]").forEach(b=>b.onclick=()=>{ const d=b.dataset.mday, ds=mustDates(p()); ui.mustMon=d.slice(0,7); save("staff",{...p(),mustDates:(ds.includes(d)?ds.filter(x=>x!==d):[...ds,d]).sort()}); });
     tr.querySelectorAll("[data-mnav]").forEach(b=>b.onclick=()=>{ const ms=["2026-12","2027-01","2027-02"], cur=ui.mustMon||(mustDates(p())[0]||OPEN_FROM).slice(0,7); ui.mustMon=ms[Math.max(0,Math.min(2,ms.indexOf(cur)+(+b.dataset.mnav)))]; render(); }); });
-  $("#mgrName").onchange=e=>save("staff",{...(state.staff.find(isMgr)||{id:"p-MGR",kind:"관리자",code:"M"}),name:e.target.value.trim()});
+  document.querySelectorAll("[data-mgrname]").forEach(i=>i.onchange=()=>{ const m=state.staff.find(x=>x.id===i.dataset.mgrname); if(m) save("staff",{...m,name:i.value.trim()}); });
+  document.querySelectorAll("[data-mgrdel]").forEach(b=>b.onclick=()=>{ const id=b.dataset.mgrdel; if(ui.confirmDel===id){ ui.confirmDel=null; remove("staff",id); } else { ui.confirmDel=id; render(); } });
+  const ma=$("#mgrAdd"); if(ma) ma.onchange=()=>{ const v=ma.value; if(!v) return;
+    if(v==="__new"){ const n=mgrs().length+1; save("staff",{id:mgrs().some(m=>m.id==="p-MGR")?uid("p"):"p-MGR",kind:"관리자",code:"M"+n,order:Math.max(0,...mgrs().map(m=>m.order||0))+1,name:""}); toast("관리자 줄을 추가했어요. 이름을 써 주세요"); return; }
+    const p=alba().find(x=>x.id===v); if(!p) return;
+    if(!confirm(`${pname(p)}님을 관리자로 옮길까요?\n알바 근무표에서 빠지고, 남은 알바로 근무표가 다시 맞춰져요. 출퇴근 태블릿 명단에서도 빠져요.`)){ ma.value=""; return; }
+    save("staff",{...p,kind:"관리자",pos:"",slot:"",group:"",roles:[],off:[],order:Math.max(0,...mgrs().map(m=>m.order||0))+1}); toast(`${pname(p)}님을 관리자로 옮겼어요`); };
   $("#addStaff").onsubmit=e=>{e.preventDefault();
     const [g,kind]=$("#ns-role").value.split(":"); const ppl=alba();
     const n=Math.max(0,...ppl.map(p=>parseInt(String(p.code||"").replace(/\D/g,""))||0))+1;
