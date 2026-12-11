@@ -2477,6 +2477,10 @@ function staffMap(res,extra){
 // 인원 명단(프로필 h-): 이름·연락처·성별·사진·경력 + 신분증·통장·서류(잠금 암호화). 역할 부여 줄(p-)이 profile로 이어져요
 const person=id=>state.people.find(h=>h.id===id);
 const personOf=p=>p&&p.profile?person(p.profile):null;
+// 쉬는 날(매주 요일·날짜)은 사람을 따라가요: 줄에서 사람이 빠지면 그 사람 명단 카드에 적어 두고, 새로 들어온 사람은 자기 쉬는 날을 가져와요
+function swapMust(row,h1){ const h0=personOf(row);
+  if(h0&&(!h1||h0.id!==h1.id)) save("people",{...h0,mustDow:mustDow(row),mustDates:mustDates(row)},true);
+  return h1&&h0&&h1.id===h0.id?{}:{mustDow:(h1&&h1.mustDow||[]).slice(),mustDates:(h1&&h1.mustDates||[]).slice()}; }
 const assignedTo=h=>alba().find(p=>p.profile===h.id)||mgrs().find(p=>p.profile===h.id);
 const avatar=(h,cls)=>`<span class="pfav ${cls||""}">${h&&h.photo?`<img src="${esc(h.photo)}" alt="">`:esc(((h&&h.name)||"?").trim().slice(0,1)||"?")}</span>`;
 const STAFF_SUBS=[["rota","근무표"],["assign","역할 부여"],["people","인원 명단"],["att","출퇴근"]];
@@ -2705,7 +2709,7 @@ function bindAtt(){
 }
 function newPerson(link){ // link: 이 역할 줄에 바로 이어 줘요
   const id=uid("h"); save("people",{id,name:"",docs:[],at:ymd(new Date())},true);
-  if(link) save("staff",{...link,profile:id,name:""},true);
+  if(link){ save("staff",{...link,...swapMust(link,null),profile:id,name:""},true); syncRoster(); }
   ui.staffSub="people"; ui.personOpen=id; try{localStorage.setItem("mb-staffsub","people");}catch(e){} render();
   setTimeout(()=>{ const el=document.querySelector(`[data-pid="${id}"] [data-h="name"]`); if(el){ el.focus(); el.scrollIntoView({block:"center"}); } },30);
 }
@@ -2721,8 +2725,8 @@ function bindAssign(){
     const rc=tr.querySelector("[data-roleclear]"); if(rc) rc.onclick=()=>save("staff",{...p(),roles:[]});
     const ps=tr.querySelector("[data-prof]"); if(ps) ps.onchange=()=>{ const v=ps.value;
       if(v==="__new"){ newPerson(p()); return; }
-      const h=person(v); save("staff",{...p(),profile:h?h.id:"",name:h?h.name||"":""}); if(h) toast(`넣었어요: ${h.name||"이름 없음"}`); };
-    tr.querySelector("[data-del]").onclick=()=>{ if(ui.confirmDel===p().id){ui.confirmDel=null;remove("staff",p().id);} else {ui.confirmDel=p().id;render();} };
+      const h=person(v), m=swapMust(p(),h); save("staff",{...p(),...m,profile:h?h.id:"",name:h?h.name||"":""}); syncRoster(); if(h) toast(`넣었어요: ${h.name||"이름 없음"}${(m.mustDow||[]).length||(m.mustDates||[]).length?" (쉬는 날도 같이 가져왔어요)":""}`); };
+    tr.querySelector("[data-del]").onclick=()=>{ if(ui.confirmDel===p().id){ui.confirmDel=null;swapMust(p(),null);remove("staff",p().id);} else {ui.confirmDel=p().id;render();} };
   });
   document.querySelectorAll("tr[data-mfor]").forEach(tr=>{ const p=()=>state.staff.find(x=>x.id===tr.dataset.mfor);
     tr.querySelectorAll("[data-mday]").forEach(b=>b.onclick=()=>{ const d=b.dataset.mday, ds=mustDates(p()); ui.mustMon=d.slice(0,7); save("staff",{...p(),mustDates:(ds.includes(d)?ds.filter(x=>x!==d):[...ds,d]).sort()}); });
@@ -2759,7 +2763,7 @@ function bindPeople(){
     card.querySelectorAll("[data-hdocdel]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.hdocdel, d=(h().docs||[])[i]; if(!d||!confirm(`${d.name||"이 서류"}를 지울까요?`)) return; remove("files",d.id); save("people",{...h(),docs:h().docs.filter((_,j)=>j!==i)}); });
     const del=card.querySelector("[data-pdel]"); if(del) del.onclick=()=>{ const x=h(); if(ui.confirmDel!==x.id){ ui.confirmDel=x.id; render(); return; }
       ui.confirmDel=null; [x.idFile,x.bankFile,...(x.docs||[]).map(d=>d.id)].filter(Boolean).forEach(fid=>remove("files",fid));
-      alba().filter(p=>p.profile===x.id).forEach(p=>save("staff",{...p,profile:"",name:""},true)); remove("people",x.id); toast("삭제했어요"); };
+      alba().filter(p=>p.profile===x.id).forEach(p=>save("staff",{...p,profile:"",name:"",mustDow:[],mustDates:[]},true)); remove("people",x.id); toast("삭제했어요"); };
   });
 }
 
