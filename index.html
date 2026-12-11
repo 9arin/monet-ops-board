@@ -979,10 +979,10 @@ async function loadAll(){
 }
 // 배치도 자리 수가 바뀌면(처음 포함): 구역마다 고정 + 대체 인원을 채우고, 매일 자리가 다 차도록 휴무(연속 2일)를 짜요.
 // 있는 사람의 이름 등은 그대로. 휴무표가 이미 맞으면 건드리지 않아요. 같은 자리 구성에선 한 번만 돌아요.
-// 야간: 매주 하루 19:30~22:30, 알바 NIGHT_ALBA명 + 운영매니저. 휴게 없음. 야간도 근무 1일로 쳐요.
-const NIGHT_TIME="19:30~22:30";
+// 야간: 매주 하루 18:30~22:30, 알바 NIGHT_ALBA명 + 운영매니저. 휴게 없음. 야간도 근무 1일로 쳐요.
+const NIGHT_TIME="18:30~22:30";
 const NIGHT_W=0.5, NIGHT_MAX=2; // 야간 2번 = 근무 1일, 한 사람 한 주 최대 2번
-const MAX_H=40, NIGHT_H=3; // 주 40시간을 넘기지 않아요 (주간은 휴게 1시간 뺀 시간, 야간 3시간)
+const MAX_H=40, NIGHT_H=4; // 주 40시간을 넘기지 않아요 (주간은 휴게 1시간 뺀 시간, 야간 4시간)
 const segsOf=t=>String(t||"").split(",").map(x=>x.split("~").map(y=>toMin(y))).filter(([a,b])=>a!=null&&b!=null&&b>a);
 const segNet=m=>m-(m>510?60:m>270?30:0); // 한 번에 4시간 30분 넘게 서면 휴게 30분, 8시간 30분 넘으면 1시간
 const netH=t=>{ const S=segsOf(t); return S.length?S.reduce((s,[a,b])=>s+segNet(b-a),0)/60:8; };
@@ -2216,7 +2216,7 @@ function rotaHTML(pos,res,pr,actions){ // pr: 인쇄용 (버튼·편집 없이)
   const mgr=mgrs()[0], mgrNames=mgrs().map(m=>pname(m)||"매니저").join(" · "), mon=curWeek(), dates=weekDates(mon), open=dt=>dt>=WORK_FROM&&dt<=OPEN_TO;
   const ctx=planCtx(), plans=dates.map(dt=>dayPlan(ctx,dt));
   // 그 주 근무일 (주간+야간) → 5일 넘으면 빨간 테두리
-  // 그 주 근무시간 (주간: 자리 시간에서 휴게 1시간 뺌, 야간 3시간) → 40시간 넘으면 빨간 테두리
+  // 그 주 근무시간 (주간: 자리 시간에서 휴게 1시간 뺌, 야간 4시간) → 40시간 넘으면 빨간 테두리
   const wk={}, wd={}; // wk: 그 주 합계, wd[id][i]: 날마다
   plans.forEach((pl,i)=>{ if(!open(dates[i])) return; const A=(id,h)=>{ wk[id]=(wk[id]||0)+h; (wd[id]=wd[id]||{})[i]=((wd[id]||{})[i]||0)+h; };
     const dt=dates[i], seen=new Set(), H=(id,x)=>{ seen.add(id); A(id,netH(pTime(dt,x,id))); };
