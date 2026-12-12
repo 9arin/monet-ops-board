@@ -1019,6 +1019,7 @@ function nightStats(){ // 주마다 야간 수, 요일별 야간 수
 }
 // 날짜별 야간 인원: 그 요일에 주간을 쉬고(필수 휴무 날 제외), 주 40시간·야간 2번을 넘지 않는 사람 중 적게 일하는 사람부터
 // 근무표 칸에서 '야간 근무'를 고르면 그날 야간 인원에 직접 넣고(crew), 다른 걸 고르면 빼요(nocrew: 자동으로도 다시 안 넣어요)
+const noNightOn=(p,date)=>!!p.noNight&&date>=ymd(new Date()); // 야간 불가는 오늘부터 (지난 야간 기록은 그대로)
 const noCrew=(date,p)=>((nightCfg().nocrew||{})[date]||[]).includes(p.id);
 function nightCrews(){
   const nc=nightCfg(), ppl=alba(), pos=positions(), total={}, crews={}, weeks={};
@@ -1028,11 +1029,11 @@ function nightCrews(){
     // 야간을 하면 40시간이 넘는 사람은 그 주 주간 하루를 빼요 (지원 근무가 있는 날에서)
     const hrs=p=>{ const n=add[p.id]||0, h=baseH[p.id]+NIGHT_H*n; return h>MAX_H?h-personNet(p,pos):h; };
     const after=p=>{ const n=(add[p.id]||0)+1, h=baseH[p.id]+NIGHT_H*n; return h>MAX_H?h-personNet(p,pos):h; };
-    const cands=date=>ppl.filter(p=>!p.noNight&&!noCrew(date,p)&&!dayWork(p,dowOf(date))&&!mustDates(p).includes(date)&&!mustDow(p).includes(dowOf(date))&&(add[p.id]||0)<NIGHT_MAX&&after(p)<=MAX_H)
+    const cands=date=>ppl.filter(p=>!noNightOn(p,date)&&!noCrew(date,p)&&!dayWork(p,dowOf(date))&&!mustDates(p).includes(date)&&!mustDow(p).includes(dowOf(date))&&(add[p.id]||0)<NIGHT_MAX&&after(p)<=MAX_H)
       .sort((a,b)=>hrs(a)-hrs(b)||(total[a.id]||0)-(total[b.id]||0)||(a.order||0)-(b.order||0));
     const man=nc.crew||{}; // 직접 고른 날은 그대로
     const isMan=d=>Array.isArray(man[d])&&man[d].length; // 비워 둔 날은 자동
-    todo.filter(isMan).forEach(date=>{ const c=man[date].map(id=>ppl.find(p=>p.id===id)).filter(p=>p&&!p.noNight&&!mustDates(p).includes(date)&&!mustDow(p).includes(dowOf(date))); c.forEach(p=>{ add[p.id]=(add[p.id]||0)+1; total[p.id]=(total[p.id]||0)+1; }); crews[date]=c; });
+    todo.filter(isMan).forEach(date=>{ const c=man[date].map(id=>ppl.find(p=>p.id===id)).filter(p=>p&&!noNightOn(p,date)&&!mustDates(p).includes(date)&&!mustDow(p).includes(dowOf(date))); c.forEach(p=>{ add[p.id]=(add[p.id]||0)+1; total[p.id]=(total[p.id]||0)+1; }); crews[date]=c; });
     todo.filter(isMan).forEach(date=>{ const c=crews[date]; cands(date).filter(p=>!c.includes(p)).slice(0,Math.max(0,+nc.alba-c.length)).forEach(p=>{ c.push(p); add[p.id]=(add[p.id]||0)+1; total[p.id]=(total[p.id]||0)+1; }); }); // 골랐던 사람이 없어졌으면 채워요
     const rest=todo.filter(d=>!isMan(d));
     while(rest.length){ rest.sort((a,b)=>cands(a).length-cands(b).length||a.localeCompare(b)); const date=rest.shift(); // 고를 사람이 적은 날부터
@@ -2254,7 +2255,7 @@ function rotaHTML(pos,res,pr,actions){ // pr: 인쇄용 (버튼·편집 없이)
     if(shiftList(dt)&&pl.working){ const S=shiftList(dt), on=pl.working.has(p.id), s=on&&shiftOf(dt,p.id), lbl=s?s[1]:night?"야간조":nogoOn(p,dt)?"불가":"휴무", tt=s?`<span class="ptm num">${s[2]}</span>`:"", nt2=night&&s?`<span class="ptm nightm">+ 야간</span>`:""; // 이날은 일 대신 근무 조 (오픈조 · 기본조 · 야간조)
       const cls2=s?"":night?"nt":nogoOn(p,dt)?"offc nogo":"offc";
       if(pr) return `<td class="${cls2}">${lbl}${tt}${nt2}</td>`;
-      if(ui.editCell===key) return `<td class="editing"><select data-pshift="${key}" aria-label="${esc(pname(p))} ${+dt.slice(5,7)}/${+dt.slice(8)} 근무 조"><option value="-off" ${s||night?"":"selected"}>${nogoOn(p,dt)?"불가 (쉬어요)":"휴무"}</option>${S.slice().sort((a,b)=>a[2].localeCompare(b[2])).map(x=>`<option value="${x[0]}" ${s&&s[0]===x[0]?"selected":""}>${x[1]} (${x[2]})</option>`).join("")}${p.noNight?"":`<option value="-night" ${night&&!s?"selected":""}>야간조 (${NIGHT_TIME})</option>`}</select><button type="button" class="linkbtn small" data-celldone>닫기</button></td>`;
+      if(ui.editCell===key) return `<td class="editing"><select data-pshift="${key}" aria-label="${esc(pname(p))} ${+dt.slice(5,7)}/${+dt.slice(8)} 근무 조"><option value="-off" ${s||night?"":"selected"}>${nogoOn(p,dt)?"불가 (쉬어요)":"휴무"}</option>${S.slice().sort((a,b)=>a[2].localeCompare(b[2])).map(x=>`<option value="${x[0]}" ${s&&s[0]===x[0]?"selected":""}>${x[1]} (${x[2]})</option>`).join("")}${noNightOn(p,dt)?"":`<option value="-night" ${night&&!s?"selected":""}>야간조 (${NIGHT_TIME})</option>`}</select><button type="button" class="linkbtn small" data-celldone>닫기</button></td>`;
       return `<td class="${cls2}"><button class="cellbtn" data-cell="${key}" title="눌러서 오픈조 · 기본조 · 야간조 · 휴무 고르기">${lbl}</button>${tt}${nt2}</td>`; }
     const tm=j&&pTimeSet(dt,j.x,p.id)?`<span class="ptm num">${esc(pTime(dt,j.x,p.id).replace(/,/g," · "))}</span>`:"";
     const mw=(j||night)&&nogoOn(p,dt)?`<span class="ptm mustw" title="역할 부여에서 근무 불가로 고른 날이에요">⚠ 근무 불가 날</span>`:"";
@@ -2264,7 +2265,7 @@ function rotaHTML(pos,res,pr,actions){ // pr: 인쇄용 (버튼·편집 없이)
       const mine=pos.filter(x=>canDo(p,x)), other=[]; // 다른 조 일은 고를 수 없어요
       const opt=x=>{ const me=j&&j.x.id===x.id, nm=esc(jobName(x.label));
         return `<option value="${x.id}" ${me?"selected":""}>${nm}</option>`; };
-      return `<td class="editing"><select data-pjob="${key}" aria-label="${esc(pname(p))} ${+dt.slice(5,7)}/${+dt.slice(8)} 맡을 일"><option value="-off" ${j?"":"selected"}>${nogoOn(p,dt)?"불가 (쉬어요)":"휴무"}</option>${mine.map(opt).join("")}${p.noNight?"":`<option value="-night" ${night&&!j?"selected":""}>야간 근무</option>`}${other.length?`<optgroup label="다른 조 일">${other.map(opt).join("")}</optgroup>`:""}</select>${j?tUI(dt,j.x,p):""}<button type="button" class="linkbtn small" data-celldone>닫기</button></td>`; }
+      return `<td class="editing"><select data-pjob="${key}" aria-label="${esc(pname(p))} ${+dt.slice(5,7)}/${+dt.slice(8)} 맡을 일"><option value="-off" ${j?"":"selected"}>${nogoOn(p,dt)?"불가 (쉬어요)":"휴무"}</option>${mine.map(opt).join("")}${noNightOn(p,dt)?"":`<option value="-night" ${night&&!j?"selected":""}>야간 근무</option>`}${other.length?`<optgroup label="다른 조 일">${other.map(opt).join("")}</optgroup>`:""}</select>${j?tUI(dt,j.x,p):""}<button type="button" class="linkbtn small" data-celldone>닫기</button></td>`; }
     const cls=!j?(night?"nt":nogoOn(p,dt)?"offc nogo":"offc"):j.c&&(j.c.kind==="swap"||j.c.kind==="auto")?"swp":"";
     return `<td class="${cls}"><button class="cellbtn" data-cell="${key}" title="눌러서 맡을 일 고르기">${lbl}</button>${mw}${tm}${nt}</td>`; };
   const keyOf=p=>GKEYS.find(k=>(byG[k]||[]).includes(p));
@@ -2301,7 +2302,7 @@ function nightLoad(crews,pos){ const L={}; alba().forEach(p=>L[p.id]={}); Object
 function nightOptions(date,crew,L,pos){ // 야간에 넣을 수 있는 사람 먼저 (주간 5일 안 되는 사람, 그날 주간 쉬는 사람, 40시간 안)
   const d=dowOf(date), wk=weekKey(date);
   const {res}=coverage();
-  return alba().filter(p=>!p.noNight&&!crew.some(c=>c.id===p.id)).map(p=>{ const n=(L[p.id]||{})[wk]||0, h=actDays(p)*personNet(p,pos)+NIGHT_H*n, day=pos.some(x=>res[x.id][d].who===p);
+  return alba().filter(p=>!noNightOn(p,date)&&!crew.some(c=>c.id===p.id)).map(p=>{ const n=(L[p.id]||{})[wk]||0, h=actDays(p)*personNet(p,pos)+NIGHT_H*n, day=pos.some(x=>res[x.id][d].who===p);
       const why=mustDates(p).includes(date)||mustDow(p).includes(d)?"필수 휴무":day?"그날 주간 근무":n>=NIGHT_MAX?`이번 주 야간 ${n}번`:(h+NIGHT_H>MAX_H&&h+NIGHT_H-personNet(p,pos)>MAX_H)?"40시간 넘음":"";
       const drop=!why&&h+NIGHT_H>MAX_H; // 그 주 주간 하루 쉬고 야간
       return {p,ok:!why,h,label:why||`주간 ${actDays(p)}일 · ${+h.toFixed(1)}h${drop?" (그 주 하루 쉼)":""}`}; })
