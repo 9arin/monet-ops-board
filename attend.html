@@ -147,19 +147,33 @@ const ERR={pin:"비밀번호가 맞지 않아요.",nopin:"비밀번호가 아직
   already_in:"이미 출근했어요.",not_in:"출근 기록이 없어요. 먼저 출근을 눌러 주세요.",kiosk:"이 태블릿 등록이 풀렸어요. 관리자가 다시 등록해 주세요.",admin:"관리자 비밀번호가 맞지 않아요.",
   down:"인터넷 연결이 잠깐 끊겼어요. 출근 또는 퇴근을 한 번 더 눌러 주세요.",server:"서버가 잠깐 응답하지 않았어요. 한 번 더 눌러 주세요."};
 
+// 진단 기록 (12/16): 비밀번호 실패 · 연결 실패를 이 기기에 모았다가 서버(att_diag)로 보내요. 보내기가 실패해도 출퇴근 동작에는 영향이 없어요
+const DQ="att-diag-q", T0=Date.now(); let wakeAt=0, diagBusy=false;
+function diagEnv(){ try{ const c=navigator.connection||{}; return {on:navigator.onLine,et:c.effectiveType,rtt:c.rtt,dl:c.downlink,vis:document.visibilityState,up:Math.round((Date.now()-T0)/1000),wake:wakeAt?Math.round((Date.now()-wakeAt)/1000):null}; }catch(e){ return {}; } }
+function diag(kind,pid,info,extra){ try{ let q=[]; try{ q=JSON.parse(lsGet(DQ)||"[]"); }catch(e){}
+  q.push(Object.assign({kind,pid:pid||null,info:Object.assign({ct:new Date().toISOString()},diagEnv(),info||{})},extra||{})); lsSet(DQ,JSON.stringify(q.slice(-50))); setTimeout(diagFlush,0); }catch(e){} }
+async function diagFlush(){ if(diagBusy) return; let q=[]; try{ q=JSON.parse(lsGet(DQ)||"[]"); }catch(e){} const t=lsGet(TOK); if(!q.length||!t) return; diagBusy=true;
+  try{ let tm; const {data,error}=await Promise.race([db.rpc("att_diag",{token:t,items:q}),new Promise(r=>{ tm=setTimeout(()=>r({error:{message:"timeout"}}),8000); })]).finally(()=>clearTimeout(tm));
+    if(!error&&data&&data.ok){ let now=[]; try{ now=JSON.parse(lsGet(DQ)||"[]"); }catch(e){} lsSet(DQ,now.length>q.length?JSON.stringify(now.slice(q.length)):null); } }catch(e){}
+  diagBusy=false; }
+setInterval(diagFlush,120000);
+
 // 태블릿이 막 깨어났을 때 첫 연결이 자주 실패하거나 대답 없이 멈춰요 → 6초 넘으면 끊고, 연결 문제면 잠깐 기다렸다가 두 번까지 다시 보내요
-async function call(fn,args){ let last=null;
-  for(let i=0;i<3;i++){ if(i) await new Promise(r=>setTimeout(r,700*i));
+async function call(fn,args){ let last=null; const tries=[], t0=Date.now(), pid=args&&args.pid;
+  for(let i=0;i<3;i++){ if(i) await new Promise(r=>setTimeout(r,700*i)); const ts=Date.now();
     try{ const ac=typeof AbortController!=="undefined"?new AbortController():null; let q=db.rpc(fn,args); if(ac&&q.abortSignal) q=q.abortSignal(ac.signal); let tm;
-      const {data,error}=await Promise.race([q,new Promise(r=>{ tm=setTimeout(()=>{ try{ac&&ac.abort();}catch(e){} r({error:{message:"timed out"}}); },6000); })]).finally(()=>clearTimeout(tm)); if(!error) return i&&data?Object.assign({},data,{_retried:true}):data||{}; last=error; if(!isDown(error)&&!/^5\d\d$/.test(String(error.code||error.status||""))) break; }catch(e){ last=e; } }
-  return {error:isDown(last)?"down":"server",detail:String(last&&last.message||last)}; }
+      const {data,error}=await Promise.race([q,new Promise(r=>{ tm=setTimeout(()=>{ try{ac&&ac.abort();}catch(e){} r({error:{message:"timed out"}}); },6000); })]).finally(()=>clearTimeout(tm));
+      tries.push({ms:Date.now()-ts,e:error?String(error.message||error.code||error).slice(0,80):null});
+      if(!error){ if(i) diag("retry",pid,{fn,tries}); else if(tries[0].ms>3000) diag("slow",pid,{fn,tries}); return i&&data?Object.assign({},data,{_retried:true}):data||{}; } last=error; if(!isDown(error)&&!/^5\d\d$/.test(String(error.code||error.status||""))) break; }catch(e){ last=e; tries.push({ms:Date.now()-ts,e:String(e&&e.message||e).slice(0,80)}); } }
+  const res=isDown(last)?"down":"server"; diag("net",pid,{fn,res,tries,total:Date.now()-t0});
+  return {error:res,detail:String(last&&last.message||last)}; }
 
 async function load(){
   const t=lsGet(TOK); if(!t){ showReg(); return; }
   const r=await call("att_board",{token:t});
   if(r.error==="kiosk"){ lsSet(TOK,null); showReg(); return; }
   if(r.error){ note(r.error==="down"?"서버에 연결할 수 없어요. 인터넷을 확인하고 잠시 뒤 새로고침해 주세요.":"불러오지 못했어요. 새로고침해 주세요."); return; }
-  note(""); people=r.people||[]; drawMain();
+  note(""); people=r.people||[]; drawMain(); diagFlush();
 }
 function showReg(){ $("#reg").hidden=false; $("#main").hidden=true; $("#foot").hidden=true; }
 $("#regForm").onsubmit=async e=>{ e.preventDefault(); const pw=$("#regPw").value; if(!pw){ $("#regErr").textContent="관리자 비밀번호를 넣어 주세요."; return; }
@@ -187,6 +201,7 @@ function armIdle(ms){ clearTimeout(idle); idle=setTimeout(()=>{ closePop(); load
 $("#pop").onclick=e=>{ if(e.target.id==="pop") closePop(); };
 
 function openPerson(p){ if(!p) return; let pin="", busy=false, shown=-1, flashT=null, first="";
+  const opened=Date.now(); let taps=[], fails=0; // 진단: 누른 순서 [숫자, 연 뒤 ms, 처리 중이라 무시됨, 그때 자리 수]
   let mode=p.pin?"use":"new1"; // 비밀번호가 없으면 본인이 정해요: new1(처음) → new2(한 번 더) → use
   const s=p.state||{}, suggest=s.kind==="in"?"out":"in";
   // 카드는 한 번만 그리고, 숫자를 누를 때는 점 · 버튼 상태만 바꿔요 (다시 그리면 태블릿에서 빠르게 누른 숫자가 빠져요)
@@ -211,6 +226,7 @@ function openPerson(p){ if(!p) return; let pin="", busy=false, shown=-1, flashT=
   const setupStep=async()=>{ if(mode==="new1"){ first=pin; pin=""; shown=-1; mode="new2"; upd(""); return; }
     if(pin!==first){ pin=""; first=""; shown=-1; mode="new1"; upd("두 번 누른 번호가 달라요. 처음부터 다시 정해 주세요."); return; }
     busy=true; upd("저장 중…"); const r=await call("att_set_pin",{token:lsGet(TOK),pid:p.id,pin}); busy=false; shown=-1;
+    diag("pinset",p.id,{ok:!!r.ok,err:r.error||null});
     if(r.ok){ p.pin=true; mode="use"; upd("비밀번호를 정했어요. 꼭 기억해 주세요! 이제 출근 또는 퇴근을 눌러 주세요."); return; }
     if(r.error==="haspin"){ p.pin=true; mode="use"; pin=""; upd("이미 비밀번호가 있어요. 그 번호로 눌러 주세요."); return; }
     pin=""; first=""; mode="new1"; upd(ERR[r.error]||"저장하지 못했어요. 잠시 뒤 다시 해 주세요."); };
@@ -218,16 +234,17 @@ function openPerson(p){ if(!p) return; let pin="", busy=false, shown=-1, flashT=
     else if(pin.length<4){ pin+=k; shown=pin.length-1; clearTimeout(flashT); flashT=setTimeout(()=>{ shown=-1; upd(); },900); } // 누른 숫자를 1초쯤 보여 줘요
     upd(""); if(mode!=="use"&&pin.length===4){ busy=true; setTimeout(()=>{ busy=false; setupStep(); },350); } };
   // 손가락이 닿는 순간 바로 숫자를 넣어요 (click을 기다리지 않음)
-  pop.querySelectorAll("[data-k]").forEach(b=>{ b.onpointerdown=e=>{ e.preventDefault(); b.classList.add("hit"); setTimeout(()=>b.classList.remove("hit"),120); key(b.dataset.k); }; b.onclick=e=>e.preventDefault(); });
+  pop.querySelectorAll("[data-k]").forEach(b=>{ b.onpointerdown=e=>{ e.preventDefault(); try{ taps.push([b.dataset.k,Date.now()-opened,busy?1:0,pin.length,e.pointerType||""]); if(taps.length>40) taps.shift(); }catch(_){} b.classList.add("hit"); setTimeout(()=>b.classList.remove("hit"),120); key(b.dataset.k); }; b.onclick=e=>e.preventDefault(); });
   pop.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>act(b.dataset.act));
-  const fail=r=>{ if(r.error==="nopin"){ p.pin=false; mode="new1"; pin=""; shown=-1; upd("비밀번호가 지워져 있어요. 새로 정해 주세요."); return; }
+  const fail=r=>{ if(r.error==="nopin"){ diag("nopin",p.id,{}); p.pin=false; mode="new1"; pin=""; shown=-1; upd("비밀번호가 지워져 있어요. 새로 정해 주세요."); return; }
     if(r.error==="pin"||r.error==="locked"){ pin=""; shown=-1; }
     const left=r.error==="pin"&&r.left!=null?` ${r.left}번 더 틀리면 10분 동안 잠겨요.`:"";
     upd((ERR[r.error]||"잠시 뒤 다시 해 주세요.")+left+(r.error==="already_in"&&r.at?` (${hm(r.at)})`:"")); };
   const act=async a=>{ if(a==="x"){ closePop(); return; } if(busy||mode!=="use") return;
     if(pin.length<4){ upd("비밀번호 4자리를 먼저 눌러 주세요."); return; } busy=true; upd("확인 중…");
-    if(a==="mine"){ const r=await call("att_mine",{token:lsGet(TOK),pid:p.id,pin}); busy=false; if(r.error){ fail(r); return; } showMine(p,r.logs||[]); return; }
-    const r=await call("att_punch",{token:lsGet(TOK),pid:p.id,pin,kind:a}); busy=false;
+    const tried=pin, pinDiag=r=>{ try{ if(r.error==="pin"||r.error==="locked"){ fails++; diag("pin",p.id,{fn:a,err:r.error,left:r.left,taps:taps.slice()},{try:tried}); taps=[]; } else if(!r.error&&fails){ diag("pinok",p.id,{fn:a,fails,taps:taps.slice()}); fails=0; taps=[]; } }catch(e){} };
+    if(a==="mine"){ const r=await call("att_mine",{token:lsGet(TOK),pid:p.id,pin}); busy=false; pinDiag(r); if(r.error){ fail(r); return; } showMine(p,r.logs||[]); return; }
+    const r=await call("att_punch",{token:lsGet(TOK),pid:p.id,pin,kind:a}); busy=false; pinDiag(r);
     if(!r.ok&&r._retried&&(r.error==="already_in"||r.error==="not_in")){ pin=""; shown=-1; upd("연결이 끊겼다 이어지는 사이에 이미 기록된 것 같아요. 닫고 이름 옆 상태를 확인해 주세요."); return; }
     if(!r.ok){ fail(r); return; }
     showDone(p,r); };
@@ -266,8 +283,9 @@ async function checkUpdate(){ if(!$("#pop").hidden||Date.now()-lastTouch<60000) 
 setInterval(checkUpdate,5*60000);
 load(); setInterval(()=>{ if($("#pop").hidden&&lsGet(TOK)) load(); },60000); // 1분마다 출근 상태만 새로
 // 화면이 꺼졌다 켜지면(잠자기 → 깨어남) 바로 명단 · 상태를 새로 불러와요
-let lastWake=0; const wake=()=>{ if(document.visibilityState!=="visible"||Date.now()-lastWake<5000) return; lastWake=Date.now(); if($("#pop").hidden&&lsGet(TOK)) load(); };
+let lastWake=0; const wake=()=>{ if(document.visibilityState!=="visible"||Date.now()-lastWake<5000) return; lastWake=Date.now(); wakeAt=lastWake; if($("#pop").hidden&&lsGet(TOK)) load(); };
 document.addEventListener("visibilitychange",wake); addEventListener("pageshow",wake); addEventListener("focus",wake); addEventListener("online",wake);
+addEventListener("offline",()=>diag("offline",null,{})); addEventListener("online",()=>diag("online",null,{})); // 진단: 와이파이가 끊긴 · 돌아온 시각
 </script>
 </body>
 </html>
