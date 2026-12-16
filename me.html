@@ -91,6 +91,15 @@ input.pin{letter-spacing:10px;font-size:22px;text-align:center}
 /* 매니저: 휴게표 */
 .brkrow{display:grid;grid-template-columns:118px 1fr;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:16px}
 .brkrow:last-child{border-bottom:0}
+.brkrow.tap{cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;color:inherit;font:inherit;font-size:16px}
+.brkrow .tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;background:var(--sageTint);color:var(--sageDeep);font-size:12px;font-weight:700;vertical-align:2px}
+.brked{grid-column:1/-1;display:grid;gap:10px;margin-top:6px;padding:14px;border-radius:12px;background:var(--field)}
+.brked select{height:48px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 17px Freesentation,sans-serif;padding:0 10px}
+.brked label{display:flex;gap:8px;align-items:center;font-size:15px}
+.brked label input{width:20px;height:20px;accent-color:var(--sage)}
+.brked .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.brked .btn{height:48px;font-size:16px}
+.warn{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:var(--badTint);color:var(--bad);font-size:14px;line-height:1.55}
 .brkrow .t{font-weight:700;color:var(--sageDeep)}
 .brkrow .n{font-weight:700}
 .brkrow .z{grid-column:2;font-size:14px;color:var(--sub)}
@@ -204,7 +213,7 @@ function renderDay(){ const x=dayOf(sel), p=x&&x.plan, z=p&&p.zone&&zoneOf(p.zon
   else { const rows=[];
     if(p.time) rows.push(["근무",`${p.shift?`${esc(p.shift)} · `:""}<span class="num">${esc(p.time)}</span>`]);
     if(p.seat) rows.push(["맡는 일",esc(p.seat)]);
-    if(p.time) rows.push(["휴게",/\d:\d\d/.test(p.brk||"")?`<span class="brkv num">${esc(p.brk)}</span>`:"매니저 안내에 따릅니다"]);
+    if(p.time) rows.push(["휴게",/\d:\d\d/.test(p.brk||"")?`<span class="brkv num">${esc(p.brk)}</span>${p.cover?`<br><span style="color:var(--sub);font-size:14px">휴게 동안 매니저가 자리를 대신합니다</span>`:""}`:"매니저 안내에 따릅니다"]);
     const mates=(p.mates||[]).filter(m=>m.who); if(mates.length) rows.push(["같은 조",mates.map(m=>`${esc(m.who)}${m.shift?` <span style="color:var(--sub);font-weight:500">${esc(m.shift)}</span>`:""}`).join("<br>")]);
     if(p.night) rows.push(["야간",`<span class="num">${esc(p.night)}</span>`]);
     const head=z?`<div class="zone">${z.letter?`<span class="gl">${esc(z.letter)}</span>`:""}<strong>${esc(z.label)}</strong>${z.floor?`<span class="floor">${esc(z.floor)}</span>`:""}</div>`
@@ -256,21 +265,46 @@ async function openAdmin(k,typed){
   if(r.error){ (typed?$("#mAdmin"):$("#mLogin")).textContent=NET; return; }
   adb=c; if(typed) lsSet(ADM,k); A.day=d; A.data=r; A.zones=r.zones||[]; A.zone=A.zone||(A.zones[0]||{}).id||null; show("vAdmin"); renderBrk(); adminNotes(); }
 async function adminDay(d){ const r=await rpc(adb,"my_admin_day",{d}); if(!r.ok){ toast(NET); return; } A.day=d; A.data=r; renderBrk(); }
+const mm=v=>{ const m=String(v||"").match(/(\d{1,2}):(\d\d)/); return m?+m[1]*60+ +m[2]:null; }, hm=m=>`${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`;
 function brkLines(){ const ppl=(A.data.people||[]), zs=A.zones, zl=id=>(zs.find(z=>z.id===id)||{}).label||"";
-  const st=b=>{ const m=String(b||"").match(/(\d{1,2}):(\d\d)/); return m?+m[1]*60+ +m[2]:1e4; };
-  return ppl.filter(p=>p.time).map(p=>({t:/\d:\d\d/.test(p.brk||"")?p.brk:"미정",n:p.name,z:(p.zone?p.zone+" · ":"")+zl(p.zone)+(p.shift?" · "+p.shift:""),s:st(p.brk)})).sort((a,b)=>a.s-b.s||a.z.localeCompare(b.z,"ko")); }
+  return ppl.filter(p=>p.time).map(p=>{ const s=mm(p.brk); return {pid:p.pid,t:s!=null?p.brk:"미정",n:p.name,set:!!p.brkSet,cover:p.cover||"",z:(p.zone?p.zone+" · ":"")+zl(p.zone)+(p.shift?" · "+p.shift:""),s:s==null?1e4:s,p}; }).sort((a,b)=>a.s-b.s||a.z.localeCompare(b.z,"ko")); }
+// 조별 최소 인원 확인 (보드 초안과 같은 기준). 매니저 대신은 한 명으로 쳐요
+function brkWarn(){ const ppl=(A.data.people||[]).filter(p=>p.time&&p.zone), out=[];
+  const span=p=>{ const [a,b]=String(p.time).split("~").map(mm); return [a,b]; }, off=(p,t)=>{ const s=mm(p.brk); return s!=null&&s<=t&&t<s+60; };
+  A.zones.forEach(z=>{ const min=z.min||1, g=ppl.filter(p=>p.zone===z.id); if(!g.length) return; let run=null;
+    for(let t=12*60;t<20*60;t+=30){ const on=g.filter(p=>{ const [a,b]=span(p); return a<=t&&t<b&&!off(p,t); }), cov=g.filter(p=>off(p,t)&&p.cover).length, n=on.length+Math.min(cov,1);
+      const bad=g.some(p=>off(p,t))&&(n<min||(n===1&&!cov&&on[0]&&on[0].rookie));
+      if(bad){ if(run&&run.b===t) run.b=t+30; else { run={a:t,b:t+30,z:z.id,n,min}; out.push(run); } } else run=null; } });
+  return out; }
 function renderBrk(){ const c=$("#brkCard"), d=A.day, day=A.data.day, L=brkLines(), today=seoulToday();
   c.innerHTML=`<div class="row"><h2 class="h2" style="flex:1">휴게표</h2>
       <button class="icon" type="button" data-dd="-1" aria-label="전날"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
       <b class="num" style="min-width:76px;text-align:center;font-size:16px">${d===today?"오늘":md(d)} ${dow(d)}</b>
       <button class="icon" type="button" data-dd="1" aria-label="다음 날"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
-    <div style="margin-top:6px">${!day?`<p class="none">이날 근무표가 아직 올라오지 않았습니다. 보드를 한 번 열면 반영됩니다.</p>`:day.closed?`<p class="none">휴관일입니다.</p>`:L.length?L.map(x=>`<div class="brkrow"><span class="t num">${esc(x.t)}</span><span class="n">${esc(x.n)}</span><span class="z">${esc(x.z)}</span></div>`).join(""):`<p class="none">근무자가 없습니다.</p>`}</div>
+    <div style="margin-top:6px">${!day?`<p class="none">이날 근무표가 아직 올라오지 않았습니다. 보드를 한 번 열면 반영됩니다.</p>`:day.closed?`<p class="none">휴관일입니다.</p>`:L.length?L.map(x=>A.edit===x.pid?brkEditor(x):`<button type="button" class="brkrow tap" data-be="${esc(x.pid)}"><span class="t num">${esc(x.t)}</span><span class="n">${esc(x.n)}${x.set?`<span class="tag">수정</span>`:""}</span><span class="z">${esc(x.z)}${x.cover?" · 매니저 대신":""}</span></button>`).join(""):`<p class="none">근무자가 없습니다.</p>`}</div>
+    ${L.length?(()=>{ const W=brkWarn(); return W.length?`<div class="warn">${W.map(w=>`${hm(w.a)}~${hm(w.b)} ${esc(w.z)}조 자리 인원이 모자랍니다 (최소 ${w.min}명)`).join("<br>")}</div>`:""; })():""}
+    ${L.length?`<p class="hint">이름을 누르면 휴게 시간을 고칠 수 있습니다. 고친 내용은 각자 화면에 바로 나옵니다.</p>`:""}
     ${L.length?`<div class="gap"></div><button class="btn line" type="button" id="bCopy">카톡 공지용으로 복사</button>`:""}
     ${day?`<p class="hint">근무표 반영 ${esc(fmtAt(day.at))}</p>`:""}`;
-  c.querySelectorAll("[data-dd]").forEach(b=>b.onclick=()=>adminDay(addDay(A.day,+b.dataset.dd)));
-  const cp=c.querySelector("#bCopy"); if(cp) cp.onclick=async()=>{ const txt=`[${md(d)} (${dow(d)}) 휴게 안내]\n`+L.map(x=>`${x.t}  ${x.n} (${x.z})`).join("\n");
+  c.querySelectorAll("[data-dd]").forEach(b=>b.onclick=()=>{ A.edit=null; adminDay(addDay(A.day,+b.dataset.dd)); });
+  c.querySelectorAll("[data-be]").forEach(b=>b.onclick=()=>{ A.edit=b.dataset.be; renderBrk(); });
+  const ed=c.querySelector(".brked"); if(ed){ const x=L.find(y=>y.pid===A.edit);
+    ed.querySelector("[data-bx]").onclick=()=>{ A.edit=null; renderBrk(); };
+    const go=async(reset)=>{ const v=ed.querySelector("select").value, cov=ed.querySelector("input").checked;
+      const r=await rpc(adb,"my_admin_brk",{p_d:A.day,p_pid:x.pid,p_brk:v?`${v}~${hm(mm(v)+60)}`:"",p_cover:cov?"매니저":"",p_reset:!!reset});
+      if(!r.ok){ toast(r.error==="auth"?"팀 비밀번호를 다시 입력해 주세요.":NET); return; } A.edit=null; toast(reset?"초안으로 되돌렸습니다.":"저장했습니다."); adminDay(A.day); };
+    ed.querySelector("[data-bs]").onclick=()=>go(false); const rs=ed.querySelector("[data-br]"); if(rs) rs.onclick=()=>go(true); }
+  const cp=c.querySelector("#bCopy"); if(cp) cp.onclick=async()=>{ const txt=`[${md(d)} (${dow(d)}) 휴게 안내]\n`+L.map(x=>`${x.t}  ${x.n} (${x.z}${x.cover?" · 매니저 대신":""})`).join("\n");
     try{ await navigator.clipboard.writeText(txt); toast("복사했습니다. 카톡에 붙여 넣어 주세요."); }
     catch(e){ const ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); toast("복사했습니다."); }catch(_){ toast("복사하지 못했습니다."); } ta.remove(); } }; }
+function brkEditor(x){ const p=x.p, [a,b]=String(p.time).split("~").map(mm), cur=mm(p.brk), opts=[];
+  for(let t=Math.ceil((a+60)/30)*30;t+60<=b;t+=30) opts.push(t);
+  return `<div class="brkrow"><span class="t num">${esc(x.t)}</span><span class="n">${esc(x.n)}</span><span class="z">${esc(x.z)}</span>
+    <div class="brked"><select aria-label="${esc(x.n)} 휴게 시작"><option value="">미정</option>${opts.map(t=>`<option value="${hm(t)}" ${t===cur?"selected":""}>${hm(t)}~${hm(t+60)}</option>`).join("")}</select>
+      <label><input type="checkbox" ${x.cover?"checked":""}> 휴게 동안 매니저가 자리를 대신 섬</label>
+      ${p.draft!=null?`<p class="hint" style="margin:0">자동 초안: ${esc(p.draft||"미정")}${p.draftCover?" · 매니저 대신":""}</p>`:""}
+      <div class="two"><button class="btn line" type="button" data-bx>닫기</button><button class="btn" type="button" data-bs>저장</button></div>
+      ${x.set?`<button class="btn line" type="button" data-br>자동 초안으로 되돌리기</button>`:""}</div></div>`; }
 async function adminNotes(){ if(!A.zone){ $("#aNotesCard").innerHTML=`<p class="none">구역 목록이 아직 없습니다. 보드를 한 번 열면 반영됩니다.</p>`; return; }
   const r=await rpc(adb,"my_admin_notes",{zone:A.zone}); A.notes=r.ok?r.notes:null; renderNotes($("#aNotesCard"),true); }
 $("#bAdminOut").onclick=()=>{ adb=null; lsSet(ADM,null); $("#fAdmin").hidden=true; $("#bToAdmin").hidden=false; $("#iTeam").value=""; $("#mAdmin").textContent=""; show(lsGet(TOK)?"vMe":"vLogin"); if(lsGet(TOK)) loadMe(); };

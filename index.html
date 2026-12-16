@@ -2546,7 +2546,7 @@ function staffHTML(){
       <td style="min-width:190px"><div class="days" title="매주 쉬어야 하는 요일">${WK.map(i=>[DAYS[i],i]).map(([d,i])=>`<button data-must="${i}" aria-pressed="${mustDow(p).includes(i)}" aria-label="매주 ${d}요일 필수 휴무">${d}</button>`).join("")}</div>
         <div class="row" style="gap:4px;margin-top:4px">${mustDates(p).map(d=>`<span class="chip mchip">${+d.slice(5,7)}/${+d.slice(8)}<button class="x" data-mrm="${d}" aria-label="빼기">×</button></span>`).join("")}<button class="linkbtn small noprint" data-mcal>${ui.mustOpen===p.id?"달력 닫기":"+ 날짜"}</button></div></td>
       <td class="r num" style="color:${actDays(p)*personNet(p,pos)>MAX_H?"var(--bad)":actDays(p)<WORK_DAYS?"var(--warn)":"inherit"}">${actDays(p)}일 · ${+(actDays(p)*personNet(p,pos)).toFixed(1)}h${(k=>k?`<br><span class="small muted">야간 ${k}회</span>`:"")(nightCrews().total[p.id]||0)}</td>
-      <td style="min-width:180px"><input data-f="memo" value="${esc(p.memo||"")}" placeholder="메모"><label class="small" style="display:flex;gap:4px;align-items:center;margin-top:4px"><input type="checkbox" data-nonight ${p.noNight?"checked":""}> 야간 불가</label></td>
+      <td style="min-width:180px"><input data-f="memo" value="${esc(p.memo||"")}" placeholder="메모"><label class="small" style="display:flex;gap:4px;align-items:center;margin-top:4px"><input type="checkbox" data-nonight ${p.noNight?"checked":""}> 야간 불가</label><label class="small" style="display:flex;gap:4px;align-items:center;margin-top:4px"><input type="checkbox" data-rookie ${p.rookie?"checked":""}> 신입 (혼자 두지 않기)</label></td>
       <td><button class="x" data-del aria-label="이 자리 삭제">${ui.confirmDel===p.id?"삭제?":"×"}</button></td></tr>
       ${ui.mustOpen===p.id?`<tr class="mustrow noprint" data-mfor="${p.id}"><td colspan="5">${mustCal(p)}</td></tr>`:""}`;};
   const table=gp=>gp.length?`<div class="tbl-wrap"><table><thead><tr><th>역할 · 사람</th><th>쉬는 날 <span class="small">(매주 요일 · 날짜)</span></th><th class="r">주 근무</th><th>메모</th><th></th></tr></thead><tbody>
@@ -2650,6 +2650,24 @@ function attPlanned(pl,p,dt){ // 근무표의 그날 예정 시간
   return out.filter(Boolean).join(", ")||null; }
 // 알바 개인 화면(me.html)용: 오늘부터 14일 근무(구역 · 시간 · 휴게 · 휴게 교대)를 DB에 올려요. 바뀐 게 없으면 안 보내요. 실패해도 보드엔 영향 없어요
 let myPubSig=null, myPubTimer=null;
+// 휴게표 초안 (12/16 운영 기준): 1시간, 14:00부터 30분 간격. 오픈조 먼저 → 정각엔 2명(A → B → D → E), 30분엔 1명(C 먼저).
+// 쉬는 동안에도 조마다 최소 인원이 남게 (A 1 · B 2 · C 1 · D 2 · E 1, 신입만 혼자 남으면 안 됨). 모자라면 매니저 한 명이 대신 서요(한 번에 한 자리). 못 넣으면 비워 둬요(매니저가 me.html 에서 고쳐요)
+const BRK_MIN={A:1,B:2,C:1,D:2,E:1}, BRK_FROM=14*60, BRK_LAST=18*60+30, BRK_LEN=60;
+const hhmm=m=>`${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`;
+function brkDraft(list){ // list: [{id,g,a,b,rookie,name}] (a·b = 근무 시작·끝 분)
+  const gi=g=>{ const i="ABDEC".indexOf(g); return i<0?9:i; }, res={}, brk=[], mgr=[];
+  const at=(x,t)=>x.a<=t&&t<x.b, busy=(L,t)=>L.some(r=>r.s<=t&&t<r.s+BRK_LEN);
+  const ok=(p,t)=>{ let needMgr=false; for(let k=t;k<t+BRK_LEN;k+=30){ const floor=list.filter(q=>q.g===p.g&&q.id!==p.id&&at(q,k)&&!brk.some(r=>r.id===q.id&&r.s<=k&&k<r.s+BRK_LEN));
+      const min=BRK_MIN[p.g]||1; if(floor.length<min||(floor.length===1&&floor[0].rookie)) needMgr=true; }
+    if(!needMgr) return "ok"; for(let k=t;k<t+BRK_LEN;k+=30) if(busy(mgr,k)) return ""; return "mgr"; };
+  let left=list.filter(p=>p.g&&p.a!=null&&p.b!=null).sort((x,y)=>x.a-y.a||gi(x.g)-gi(y.g)||String(x.name).localeCompare(String(y.name),"ko"));
+  for(let t=BRK_FROM;t<=BRK_LAST&&left.length;t+=30){ const half=t%60!==0, cap=half?1:2; let n=0;
+    const pref=half?[...left.filter(p=>p.g==="C"),...left.filter(p=>p.g!=="C")]:[...left.filter(p=>p.g!=="C"),...left.filter(p=>p.g==="C")];
+    const minA=Math.min(...left.map(p=>p.a)), order=[...pref.filter(p=>p.a===minA),...pref.filter(p=>p.a!==minA)]; // 일찍 온 사람(오픈조) 먼저
+    for(const pass of ["ok","mgr"]) for(const p of order){ if(n>=cap) break; if(!left.includes(p)||t<p.a+120||t+BRK_LEN>p.b-60) continue; const r=ok(p,t); if(!r||(pass==="ok"&&r!=="ok")) continue; // 매니저 없이 되는 사람 먼저
+      brk.push({id:p.id,s:t}); if(r==="mgr") mgr.push({id:p.id,s:t}); res[p.id]={brk:`${hhmm(t)}~${hhmm(t+BRK_LEN)}`,cover:r==="mgr"?"매니저":""}; left=left.filter(q=>q!==p); n++; } }
+  return res; }
+
 function publishMyPlan(){ if(guest||!db||mode!=="db") return;
   const pos=positions(), ctx=planCtx(), today=ymd(new Date()), days={}, ppl=alba();
   const brkOf=x=>(posCfg()[x.id]||{}).brk||(x.slot&&x.slot.brk)||"";
@@ -2664,9 +2682,11 @@ function publishMyPlan(){ if(guest||!db||mode!=="db") return;
       if(!on&&!night) return; // 휴무
       const g=grpOf(p)||(x&&brkGroupOf(x))||"";
       out[p.id]={zone:g,time:on?t:"",shift:sh?sh[1]:"",night:night?NIGHT_TIME:"",brk:on&&x?brkOf(x):"",seat:x&&!shiftDay?jobName(x.label):""}; });
+    { const segs=Object.entries(out).filter(([,r])=>r.time&&!/,/.test(r.time)).map(([id,r])=>{ const [x0,x1]=r.time.split("~").map(toMin); const q=ppl.find(p=>p.id===id); return {id,g:r.zone,a:x0,b:x1,rookie:!!(q&&q.rookie),name:pname(q)}; });
+      const D=brkDraft(segs); Object.entries(out).forEach(([id,r])=>{ const q=ppl.find(p=>p.id===id); if(q&&q.rookie) r.rookie=1; if(!r.time) return; r.brk=D[id]?D[id].brk:""; r.cover=D[id]?D[id].cover:""; }); }
     Object.entries(out).forEach(([id,r])=>{ r.mates=Object.entries(out).filter(([id2,q])=>id2!==id&&r.zone&&q.zone===r.zone&&q.time).map(([id2,q])=>({who:pname(ppl.find(p=>p.id===id2)),shift:q.shift,brk:q.brk})); });
     days[dt]=out; }
-  const zones=BRK_GROUPS.map(([k,name],i)=>({id:k,ord:i,label:name,letter:k}));
+  const zones=BRK_GROUPS.map(([k,name],i)=>({id:k,ord:i,label:name,letter:k,min:BRK_MIN[k]||1}));
   const payload={zones,days}, sig=JSON.stringify(payload); if(sig===myPubSig) return;
   db.rpc("my_plan_put",{p:payload}).then(({data,error})=>{ if(!error&&data&&data.ok) myPubSig=sig; else if(error||data&&data.error) console.warn("my_plan_put",error||data.error); },()=>{}); }
 function schedulePublishMyPlan(){ clearTimeout(myPubTimer); myPubTimer=setTimeout(()=>{ try{ publishMyPlan(); }catch(e){ console.error("publishMyPlan",e); } },2500); }
@@ -2746,7 +2766,7 @@ function bindAssign(){
     tr.querySelectorAll("[data-f]").forEach(el=>el.onchange=()=>save("staff",{...p(),[el.dataset.f]:el.value.trim()}));
     tr.querySelectorAll("[data-roleopen]").forEach(b=>b.onclick=()=>{ ui.roleOpen=ui.roleOpen===p().id?null:p().id; render(); });
     tr.querySelectorAll("[data-rolechk]").forEach(c=>c.onchange=()=>{ const r=new Set(rolesOf(p())); c.checked?r.add(c.value):r.delete(c.value); save("staff",{...p(),roles:[...r].sort()}); });
-    const nn=tr.querySelector("[data-nonight]"); if(nn) nn.onchange=()=>{ save("staff",{...p(),noNight:nn.checked}); toast(nn.checked?"야간에 안 넣어요":"야간에 넣을 수 있어요"); };
+    const nn=tr.querySelector("[data-nonight]"); if(nn) nn.onchange=()=>{ save("staff",{...p(),noNight:nn.checked}); toast(nn.checked?"야간에 안 넣어요":"야간에 넣을 수 있어요"); }; const rk=tr.querySelector("[data-rookie]"); if(rk) rk.onchange=()=>{ save("staff",{...p(),rookie:rk.checked}); toast(rk.checked?"휴게표에서 혼자 남지 않게 짜요":"신입 표시를 뺐어요"); };
     const rc=tr.querySelector("[data-roleclear]"); if(rc) rc.onclick=()=>save("staff",{...p(),roles:[]});
     const ps=tr.querySelector("[data-prof]"); if(ps) ps.onchange=()=>{ const v=ps.value;
       if(v==="__new"){ newPerson(p()); return; }
