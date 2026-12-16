@@ -2484,7 +2484,7 @@ function swapMust(row,h1){ const h0=personOf(row);
   return h1&&h0&&h1.id===h0.id?{}:{mustDow:(h1&&h1.mustDow||[]).slice(),mustDates:(h1&&h1.mustDates||[]).slice()}; }
 const assignedTo=h=>alba().find(p=>p.profile===h.id)||mgrs().find(p=>p.profile===h.id);
 const avatar=(h,cls)=>`<span class="pfav ${cls||""}">${h&&h.photo?`<img src="${esc(h.photo)}" alt="">`:esc(((h&&h.name)||"?").trim().slice(0,1)||"?")}</span>`;
-const STAFF_SUBS=[["rota","근무표"],["assign","역할 부여"],["people","인원 명단"],["att","출퇴근"]];
+const STAFF_SUBS=[["rota","근무표"],["brk","휴게표"],["znotes","조별 기록"],["assign","역할 부여"],["people","인원 명단"],["att","출퇴근"]];
 // 예전에 역할 줄에 바로 적던 이름·신분증·통장 → 인원 명단으로 한 번 옮겨요
 function migratePeople(){
   if(!loaded.staff||!loaded.people||!loaded.settings||state.settings.some(x=>x.id==="cfg-people-mig")) return;
@@ -2601,14 +2601,95 @@ function staffHTML(){
     <div class="plist">${people.length?people.map(pcard).join(""):`<p class="small muted">아직 아무도 없어요. '+ 사람 추가'를 눌러 주세요.</p>`}</div></div>`;
 
   if(printing) return rotaPart()+`<div style="margin-top:16px">${assignPart()}</div>`; // PDF: 근무표 + 역할 (개인정보 명단은 빼요)
-  return subNav+(sub==="rota"?rotaPart():sub==="assign"?assignPart():sub==="att"?attHTML():peoplePart());
+  return subNav+(sub==="rota"?rotaPart():sub==="assign"?assignPart():sub==="att"?attHTML():sub==="brk"?brkTabHTML():sub==="znotes"?znTabHTML():peoplePart());
 }
+/* ---------- 휴게표 · 조별 기록 (인력 탭, 12/16): 개인 화면(me.html)과 같은 DB를 매니저가 여기서 봐요 ---------- */
+const BRK_UI={day:null,data:null,edit:null,at:0}, ZN_UI={zone:null,kind:"manual",notes:null,zones:null,draft:"",editId:null,editDraft:""};
+const bt_hm=m=>`${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`, bt_mm=v=>{ const m=String(v||"").match(/(\d{1,2}):(\d\d)/); return m?+m[1]*60+ +m[2]:null; };
+const bt_t=iso=>new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(iso));
+const bt_pairs=L=>{ const o=[]; (L||[]).forEach(l=>{ if(l.kind==="start") o.push({a:l.at,b:null}); else if(o.length&&!o[o.length-1].b) o[o.length-1].b=l.at; }); return o; };
+const bt_min=(a,b)=>Math.round((new Date(b)-new Date(a))/60000);
+const bt_today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+async function btCall(fn,args){ if(!db||mode!=="db") return {error:"wait"}; try{ const {data,error}=await db.rpc(fn,args); if(error) return {error:"net"}; return data||{error:"net"}; }catch(e){ return {error:"net"}; } }
+function brkRows(){ const D=BRK_UI.data, zs=D.zones||[], zl=id=>(zs.find(z=>z.id===id)||{}).label||"";
+  return (D.people||[]).filter(p=>p.time).map(p=>{ const s=bt_mm(p.brk); return {p,s:s==null?1e4:s}; }).sort((a,b)=>a.s-b.s||String(a.p.zone).localeCompare(String(b.p.zone))).map(x=>({...x,zl:zl(x.p.zone)})); }
+function brkWarns(){ const D=BRK_UI.data, ppl=(D.people||[]).filter(p=>p.time&&p.zone), out=[];
+  const off=(p,t)=>{ const s=bt_mm(p.brk); return s!=null&&s<=t&&t<s+60; };
+  (D.zones||[]).forEach(z=>{ const min=z.min||1, g=ppl.filter(p=>p.zone===z.id); let run=null; if(!g.length) return;
+    for(let t=12*60;t<20*60;t+=30){ const on=g.filter(p=>{ const [a,b]=String(p.time).split("~").map(bt_mm); return a<=t&&t<b&&!off(p,t); }), cov=g.some(p=>off(p,t)&&p.cover)?1:0, n=on.length+cov;
+      const bad=g.some(p=>off(p,t))&&(n<min||(n===1&&!cov&&on[0]&&on[0].rookie));
+      if(bad){ if(run&&run.b===t) run.b=t+30; else { run={a:t,b:t+30,z:z.id,min}; out.push(run); } } else run=null; } });
+  return out; }
+function brkState(p){ const P=bt_pairs(p.brkLog), now=BRK_UI.data.now||new Date().toISOString(), last=P[P.length-1];
+  if(last&&!last.b){ const m=bt_min(last.a,now); return m>65?`<span class="pill s-need">복귀 안 함 ${bt_t(last.a)}~ · ${m}분</span>`:`<span class="pill s-mid">휴게 중 ${bt_t(last.a)}~</span>`; }
+  if(last){ const m=P.reduce((s,y)=>s+bt_min(y.a,y.b),0); return `<span class="pill ${m>65?"s-need":"s-done"}">복귀 ${bt_t(last.b)} · ${m}분</span>`; }
+  const s=bt_mm(p.brk), n=bt_mm(bt_t(now)); return s!=null&&n!=null&&n>s+10?`<span class="pill s-need">휴게 기록 없음</span>`:`<span class="muted">–</span>`; }
+function brkInner(){ const D=BRK_UI.data, d=BRK_UI.day, today=bt_today();
+  const nav=`<div class="row" style="justify-content:space-between"><div class="row"><button type="button" class="btn small" data-bday="-1" aria-label="전날">‹</button><b class="num">${d===today?"오늘 ":""}${+d.slice(5,7)}/${+d.slice(8)} (${DAYS[dowOf(d)]})</b><button type="button" class="btn small" data-bday="1" aria-label="다음 날">›</button>${d!==today?`<button type="button" class="btn small" data-bday="0">오늘로</button>`:""}</div>
+    <button type="button" class="btn small primary" id="brkCopy">카톡 공지용으로 복사</button></div>`;
+  if(!D) return nav+`<p class="muted small">불러오는 중…</p>`;
+  if(D.error) return nav+`<p class="muted small">${D.error==="auth"?"팀 비밀번호로 들어와야 볼 수 있어요.":"불러오지 못했어요. 잠시 뒤 다시 열어 주세요."}</p>`;
+  if(!D.day) return nav+`<p class="muted small">이날 근무표가 아직 올라오지 않았어요. 보드를 열어 두면 자동으로 올라가요.</p>`;
+  if(D.day.closed) return nav+`<p class="muted small">휴관일이에요.</p>`;
+  const R=brkRows(), W=brkWarns(), isToday=d===today;
+  const row=({p,zl})=>{ if(BRK_UI.edit===p.pid){ const [a,b]=String(p.time).split("~").map(bt_mm), cur=bt_mm(p.brk), o=[]; for(let t=Math.ceil((a+60)/30)*30;t+60<=b;t+=30) o.push(t);
+      return `<tr class="rowsel"><td colspan="${isToday?6:5}"><div class="row"><b>${esc(p.name)}</b><select id="brkSel" style="width:auto;min-width:150px" aria-label="${esc(p.name)} 휴게 시간"><option value="">미정</option>${o.map(t=>`<option value="${bt_hm(t)}" ${t===cur?"selected":""}>${bt_hm(t)}~${bt_hm(t+60)}</option>`).join("")}</select>
+        <label class="small" style="display:inline-flex;gap:6px;align-items:center;width:auto"><input type="checkbox" id="brkCov" style="width:auto" ${p.cover?"checked":""}> 휴게 동안 매니저가 대신 섬</label>
+        <button type="button" class="btn small primary" id="brkSave">저장</button>${p.brkSet?`<button type="button" class="btn small" id="brkReset">자동 초안으로 (${esc(p.draft||"미정")})</button>`:""}<button type="button" class="btn small" id="brkX">닫기</button></div></td></tr>`; }
+    return `<tr><td class="num"><b>${esc(bt_mm(p.brk)!=null?p.brk:"미정")}</b>${p.brkSet?` <span class="pill s-mid">수정</span>`:""}</td><td><b>${esc(p.name)}</b>${p.rookie?` <span class="small muted">신입</span>`:""}</td><td>${esc(p.zone||"")} ${esc(zl)}</td><td class="small">${esc(p.shift||"")} <span class="num muted">${esc(p.time)}</span></td>${isToday?`<td>${brkState(p)}</td>`:""}<td class="small">${p.cover?"매니저 대신":""} <button type="button" class="btn small" data-bedit="${esc(p.pid)}">고치기</button></td></tr>`; };
+  return nav+(W.length?`<div class="notice" style="margin-top:10px;background:var(--badbg);color:var(--bad)">${W.map(w=>`${bt_hm(w.a)}~${bt_hm(w.b)} ${esc(w.z)}조 자리 인원이 모자라요 (최소 ${w.min}명)`).join("<br>")}</div>`:"")+
+    `<div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>휴게</th><th>이름</th><th>조</th><th>근무</th>${isToday?"<th>지금</th>":""}<th></th></tr></thead><tbody>${R.map(row).join("")||`<tr><td colspan="6" class="muted">근무자가 없어요.</td></tr>`}</tbody></table></div>
+    <p class="small muted" style="margin:8px 0 0">근무표로 자동으로 짠 초안이에요(14:00부터 30분 간격, 조별 최소 인원 유지). 고친 시간은 알바 개인 화면에 바로 나와요. 근무표 반영 ${esc(new Date(D.day.at).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}))}</p>`; }
+function brkTabHTML(){ return `<div class="panel" id="brkBox">${BRK_UI.day?brkInner():`<p class="muted small">불러오는 중…</p>`}</div>`; }
+async function brkLoad(d){ BRK_UI.day=d||BRK_UI.day||bt_today(); const want=BRK_UI.day; const r=await btCall("my_admin_day",{d:want}); if(want!==BRK_UI.day||r.error==="wait") return; BRK_UI.data=r.ok?r:{error:r.error||"net"}; BRK_UI.at=Date.now(); brkPaint(); }
+function brkPaint(){ const el=$("#brkBox"); if(!el) return; el.innerHTML=brkInner(); brkBind(); }
+function brkBind(){ const el=$("#brkBox"); if(!el) return;
+  el.querySelectorAll("[data-bday]").forEach(b=>b.onclick=()=>{ BRK_UI.edit=null; BRK_UI.data=null; const v=+b.dataset.bday; brkLoad(v?addDay(BRK_UI.day,v):bt_today()); brkPaint(); });
+  el.querySelectorAll("[data-bedit]").forEach(b=>b.onclick=()=>{ BRK_UI.edit=b.dataset.bedit; brkPaint(); });
+  const go=async reset=>{ const p=(BRK_UI.data.people||[]).find(x=>x.pid===BRK_UI.edit); if(!p) return; const v=$("#brkSel").value;
+    const r=await btCall("my_admin_brk",{p_d:BRK_UI.day,p_pid:p.pid,p_brk:v?`${v}~${bt_hm(bt_mm(v)+60)}`:"",p_cover:$("#brkCov").checked?"매니저":"",p_reset:!!reset});
+    if(!r.ok){ toast(r.error==="auth"?"팀 비밀번호로 다시 들어와 주세요.":"저장하지 못했어요. 다시 해 주세요."); return; } BRK_UI.edit=null; toast(reset?"자동 초안으로 되돌렸어요.":"저장했어요. 알바 화면에도 바로 나와요."); brkLoad(); };
+  const s=$("#brkSave"); if(s) s.onclick=()=>go(false); const rs=$("#brkReset"); if(rs) rs.onclick=()=>go(true); const x=$("#brkX"); if(x) x.onclick=()=>{ BRK_UI.edit=null; brkPaint(); };
+  const cp=$("#brkCopy"); if(cp) cp.onclick=async()=>{ const D=BRK_UI.data; if(!D||!D.people) return; const d=BRK_UI.day;
+    const txt=`[${+d.slice(5,7)}/${+d.slice(8)} (${DAYS[dowOf(d)]}) 휴게 안내]\n`+brkRows().map(({p,zl})=>`${bt_mm(p.brk)!=null?p.brk:"미정"}  ${p.name} (${p.zone?p.zone+" · ":""}${zl}${p.cover?" · 매니저 대신":""})`).join("\n");
+    try{ await navigator.clipboard.writeText(txt); toast("복사했어요. 카톡에 붙여 넣어 주세요."); }catch(e){ const ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); toast("복사했어요."); }catch(_){ toast("복사하지 못했어요."); } ta.remove(); } }; }
+setInterval(()=>{ if(!document.hidden&&ui.tab==="staff"&&ui.staffSub==="brk"&&!BRK_UI.edit&&BRK_UI.day===bt_today()&&$("#brkBox")) brkLoad(); },60000);
+
+const ZN_KINDS=[["manual","업무 매뉴얼"],["notice","안내"],["log","근무 기록"]];
+function znInner(){ const zs=ZN_UI.zones||[], L=ZN_UI.notes, k=ZN_UI.kind;
+  if(!zs.length) return `<p class="muted small">조 목록이 아직 없어요. 보드를 열어 두면 자동으로 올라가요.</p>`;
+  const list=(L||[]).filter(n=>n.kind===k), cnt=x=>(L||[]).filter(n=>n.kind===x).length;
+  return `<div class="row"><select id="znZone" style="width:auto;min-width:240px" aria-label="조">${zs.map(z=>`<option value="${esc(z.id)}" ${z.id===ZN_UI.zone?"selected":""}>${esc(z.letter||z.id)} · ${esc(z.label)}</option>`).join("")}</select>
+      <div class="seg" role="tablist">${ZN_KINDS.map(([x,n])=>`<button type="button" data-znk="${x}" aria-pressed="${x===k}" aria-selected="${x===k}">${n} <span class="num muted">${L?cnt(x):""}</span></button>`).join("")}</div></div>
+    <div style="margin-top:10px"><textarea id="znBody" maxlength="5000" style="width:100%" placeholder="${k==="manual"?"이 조에서 할 일, 순서, 주의할 점":"알바들에게 알릴 내용"}">${esc(ZN_UI.draft)}</textarea>
+      <div class="row" style="justify-content:flex-end;margin-top:6px"><button type="button" class="btn primary" id="znAdd">${k==="manual"?"매뉴얼 추가":"남기기"}</button></div></div>
+    <div style="margin-top:8px">${L==null?`<p class="muted small">불러오는 중…</p>`:list.length?list.map(n=>ZN_UI.editId===n.id?`<div class="panel" style="margin-top:8px"><textarea id="znEdit" maxlength="5000" style="width:100%">${esc(ZN_UI.editDraft)}</textarea><div class="row" style="justify-content:flex-end;margin-top:6px"><button type="button" class="btn" data-znx>그만두기</button><button type="button" class="btn primary" data-zns="${n.id}">저장</button></div></div>`
+      :`<div class="panel" style="margin-top:8px"><div style="white-space:pre-wrap">${esc(n.body)}</div><div class="row small muted" style="margin-top:6px;justify-content:space-between"><span>${esc(new Date(n.at).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}))} · ${esc(n.name||"")}${n.edited?" · 고침":""}</span><span class="row"><button type="button" class="btn small" data-zne="${n.id}">고치기</button><button type="button" class="btn small danger" data-znd="${n.id}">${ui.confirmDel==="zn"+n.id?"삭제?":"지우기"}</button></span></div></div>`).join(""):`<p class="muted small">아직 없어요.</p>`}</div>
+    <p class="small muted" style="margin:8px 0 0">알바는 개인 화면에서 매뉴얼을 보고, 안내 · 근무 기록을 남길 수 있어요.</p>`; }
+function znTabHTML(){ return `<div class="panel" id="znBox">${ZN_UI.zones?znInner():`<p class="muted small">불러오는 중…</p>`}</div>`; }
+async function znLoad(){ if(!ZN_UI.zones){ const r=await btCall("my_admin_day",{d:bt_today()}); if(r.error==="wait") return; ZN_UI.zones=r.ok?(r.zones||[]):[]; }
+  ZN_UI.zone=ZN_UI.zone||(ZN_UI.zones[0]||{}).id||null; if(!ZN_UI.zone){ znPaint(); return; }
+  const want=ZN_UI.zone, r=await btCall("my_admin_notes",{zone:want}); if(want!==ZN_UI.zone) return; ZN_UI.notes=r.ok?r.notes:[]; znPaint(); }
+function znPaint(){ const el=$("#znBox"); if(!el) return; el.innerHTML=znInner(); znBind(); }
+function znBind(){ const el=$("#znBox"); if(!el) return; const s=$("#znZone");
+  if(s) s.onchange=()=>{ ZN_UI.zone=s.value; ZN_UI.notes=null; znPaint(); znLoad(); };
+  el.querySelectorAll("[data-znk]").forEach(b=>b.onclick=()=>{ ZN_UI.kind=b.dataset.znk; znPaint(); });
+  const ta=$("#znBody"); if(ta) ta.oninput=()=>ZN_UI.draft=ta.value; const te=$("#znEdit"); if(te) te.oninput=()=>ZN_UI.editDraft=te.value;
+  const put=async(id,body)=>{ const r=await btCall("my_admin_put",{id,zone:id?null:ZN_UI.zone,kind:id?null:ZN_UI.kind,body}); if(!r.ok){ toast(r.error==="auth"?"팀 비밀번호로 다시 들어와 주세요.":"저장하지 못했어요."); return false; } ZN_UI.notes=r.notes; return true; };
+  const a=$("#znAdd"); if(a) a.onclick=async()=>{ const body=(ZN_UI.draft||"").trim(); if(!body){ ta&&ta.focus(); return; } a.disabled=true; if(await put(null,body)){ ZN_UI.draft=""; toast("남겼어요."); } znPaint(); };
+  el.querySelectorAll("[data-zne]").forEach(b=>b.onclick=()=>{ const n=(ZN_UI.notes||[]).find(x=>x.id===+b.dataset.zne); if(!n) return; ZN_UI.editId=n.id; ZN_UI.editDraft=n.body; znPaint(); });
+  const x=el.querySelector("[data-znx]"); if(x) x.onclick=()=>{ ZN_UI.editId=null; znPaint(); };
+  const sv=el.querySelector("[data-zns]"); if(sv) sv.onclick=async()=>{ const body=(ZN_UI.editDraft||"").trim(); if(!body) return; if(await put(+sv.dataset.zns,body)){ ZN_UI.editId=null; toast("고쳤어요."); } znPaint(); };
+  el.querySelectorAll("[data-znd]").forEach(b=>b.onclick=async()=>{ const id=+b.dataset.znd; if(ui.confirmDel!=="zn"+id){ ui.confirmDel="zn"+id; znPaint(); return; } ui.confirmDel=null;
+    const r=await btCall("my_admin_del",{id}); if(!r.ok){ toast("지우지 못했어요."); return; } ZN_UI.notes=r.notes; znPaint(); }); }
 function bindStaff(){
   document.querySelectorAll("[data-ssub]").forEach(b=>b.onclick=()=>{ ui.staffSub=b.dataset.ssub; ui.confirmDel=null; try{localStorage.setItem("mb-staffsub",ui.staffSub);}catch(e){} render(); });
   const sub=ui.staffSub;
   if(sub==="people") return bindPeople();
   if(sub==="assign") return bindAssign();
   if(sub==="att") return bindAtt();
+  if(sub==="brk"){ brkBind(); if(!BRK_UI.data||BRK_UI.data.error||Date.now()-BRK_UI.at>60000) brkLoad(); return; }
+  if(sub==="znotes"){ if(ZN_UI.zones&&ZN_UI.notes) znBind(); else znLoad(); return; }
   bindMapCard(id=>{ // 도면의 알바생 점 → 그 자리 줄로
     const m=state.markers.find(x=>x.id===id); if(!m) return;
     if(!positions().some(x=>x.id===id)){ toast("이 점은 매일 자리에 들어가지 않아요."); return; }

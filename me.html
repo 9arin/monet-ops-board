@@ -128,7 +128,7 @@ input.pin{letter-spacing:10px;font-size:22px;text-align:center}
       <button class="btn" id="bLogin" type="submit">들어가기</button>
       <p class="msg" id="mLogin" role="alert"></p>
     </form>
-    <div class="card">
+    <div class="card" hidden>
       <button class="btn line" id="bToAdmin" type="button">매니저로 보기</button>
       <form id="fAdmin" autocomplete="off" hidden style="margin-top:14px">
         <label class="f" for="iTeam">팀 비밀번호</label>
@@ -337,7 +337,7 @@ $("#bAdminOut").onclick=()=>{ adb=null; lsSet(ADM,null); $("#fAdmin").hidden=tru
 
 setInterval(()=>{ if(!document.hidden&&adb&&!$("#vAdmin").hidden&&!A.edit&&A.day===seoulToday()&&!document.activeElement.matches("textarea")) adminDay(A.day); },60000);
 /* ---------- 시작 ---------- */
-if(lsGet(TOK)) loadMe(); else { show("vLogin"); if(lsGet(ADM)) openAdmin(lsGet(ADM)); }
+if(lsGet(TOK)) loadMe(); else show("vLogin"); /* 매니저 화면은 운영 보드 인력 › 휴게표 · 조별 기록으로 옮겼어요 */
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&me&&!$("#vMe").hidden) loadMe(true); });
 setInterval(()=>{ if(!document.hidden&&me&&!$("#vMe").hidden&&!document.activeElement.matches("textarea")) loadMe(true); },5*60000);
 </script>
