@@ -2654,16 +2654,19 @@ function publishMyPlan(){ if(guest||!db||mode!=="db") return;
   const pos=positions(), ctx=planCtx(), today=ymd(new Date()), days={}, ppl=alba();
   const brkOf=x=>(posCfg()[x.id]||{}).brk||(x.slot&&x.slot.brk)||"";
   const seatOf=(pl,p)=>pos.find(y=>pl.cells&&pl.cells[y.id]&&pl.cells[y.id].who&&pl.cells[y.id].who.id===p.id)||pos.find(y=>(pl.plus&&pl.plus[y.id]||[]).some(q=>q.id===p.id));
+  // 조(A~E)는 근무표 줄 묶음과 같게: 역할 부여 → 맡은 자리의 조
+  const grpOf=p=>{ const r=rolesOf(p)[0]; if(r) return r; const x=pos.find(y=>y.id===p.pos); return (x&&brkGroupOf(x))||""; };
   for(let i=0;i<14;i++){ const dt=addDay(today,i); if(dt<WORK_FROM||dt>OPEN_TO) continue;
-    const pl=dayPlan(ctx,dt); if(pl.closed){ days[dt]={"-closed":1}; continue; } const out={};
-    ppl.forEach(p=>{ const x=seatOf(pl,p), night=(pl.crew||[]).some(q=>q.id===p.id), sh=shiftList(dt)&&pl.working&&pl.working.has(p.id)?shiftOf(dt,p.id):null;
-      const t=x?(sh?sh[2]:pTime(dt,x,p.id)):String(attPlanned(pl,p,dt)||"").split(", ").filter(v=>!/^야간/.test(v)).join(", "), extra=!x&&(pl.extras||[]).some(q=>q.id===p.id);
-      if(!x&&!t&&!night&&!extra) return; // 휴무
-      const r={time:t||"",shift:sh?sh[1]:"",night:night?NIGHT_TIME:"",extra:extra?1:0};
-      if(x){ r.zone=x.id; r.brk=brkOf(x); r.mates=brkMates(x,pos).map(y=>{ const c=pl.cells[y.id]; return {zone:jobName(y.label),who:c&&c.who?pname(c.who):""}; }); }
-      out[p.id]=r; });
+    const pl=dayPlan(ctx,dt); if(pl.closed){ days[dt]={"-closed":1}; continue; } const out={}, shiftDay=!!(shiftList(dt)&&pl.working);
+    ppl.forEach(p=>{ const x=seatOf(pl,p), night=(pl.crew||[]).some(q=>q.id===p.id), sh=shiftDay&&pl.working.has(p.id)?shiftOf(dt,p.id):null;
+      const on=shiftDay?!!sh:!!x||(pl.allHands&&pl.working&&pl.working.has(p.id))||(pl.prep||[]).some(q=>q.id===p.id);
+      const t=sh?sh[2]:x?pTime(dt,x,p.id):String(attPlanned(pl,p,dt)||"").split(", ").filter(v=>!/^야간/.test(v)).join(", ");
+      if(!on&&!night) return; // 휴무
+      const g=grpOf(p)||(x&&brkGroupOf(x))||"";
+      out[p.id]={zone:g,time:on?t:"",shift:sh?sh[1]:"",night:night?NIGHT_TIME:"",brk:on&&x?brkOf(x):"",seat:x&&!shiftDay?jobName(x.label):""}; });
+    Object.entries(out).forEach(([id,r])=>{ r.mates=Object.entries(out).filter(([id2,q])=>id2!==id&&r.zone&&q.zone===r.zone&&q.time).map(([id2,q])=>({who:pname(ppl.find(p=>p.id===id2)),shift:q.shift,brk:q.brk})); });
     days[dt]=out; }
-  const zones=pos.map((x,i)=>({id:x.id,ord:i,label:jobName(x.label),floor:x.group==="fl3"?"3층":"4층",brk:brkOf(x),time:posTime(x),grp:brkGroupOf(x)}));
+  const zones=BRK_GROUPS.map(([k,name],i)=>({id:k,ord:i,label:name,letter:k}));
   const payload={zones,days}, sig=JSON.stringify(payload); if(sig===myPubSig) return;
   db.rpc("my_plan_put",{p:payload}).then(({data,error})=>{ if(!error&&data&&data.ok) myPubSig=sig; else if(error||data&&data.error) console.warn("my_plan_put",error||data.error); },()=>{}); }
 function schedulePublishMyPlan(){ clearTimeout(myPubTimer); myPubTimer=setTimeout(()=>{ try{ publishMyPlan(); }catch(e){ console.error("publishMyPlan",e); } },2500); }

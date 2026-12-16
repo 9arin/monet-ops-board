@@ -27,7 +27,7 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Freesentation,-apple-system,'Apple SD Gothic Neo',sans-serif;-webkit-text-size-adjust:100%}
+html,body{word-break:keep-all;overflow-wrap:anywhere;margin:0;background:var(--bg);color:var(--ink);font-family:Freesentation,-apple-system,'Apple SD Gothic Neo',sans-serif;-webkit-text-size-adjust:100%}
 .wrap{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 4px) max(12px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 .bar{min-height:60px;display:flex;align-items:center;gap:8px;padding:0 8px}
 .bar h1{margin:0;flex:1;font:700 24px/1.1 Paperlogy,Freesentation,sans-serif;letter-spacing:-.3px}
@@ -61,7 +61,8 @@ input.pin{letter-spacing:10px;font-size:22px;text-align:center}
 .day[aria-pressed=true] span,.day[aria-pressed=true] b{color:var(--onSage)}
 /* 오늘 카드 */
 .zone{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.zone strong{font:700 23px/1.3 Paperlogy,Freesentation,sans-serif;letter-spacing:-.2px}
+.zone{flex-wrap:nowrap}.zone strong{min-width:0;font:700 19px/1.4 Paperlogy,Freesentation,sans-serif;letter-spacing:-.2px}
+.gl{flex:0 0 auto;width:34px;height:34px;border-radius:10px;background:var(--sage);color:var(--onSage);font:700 18px/34px Freesentation,sans-serif;text-align:center}
 .floor{height:26px;padding:0 10px;border-radius:13px;background:var(--sageTint);color:var(--sageDeep);font-size:14px;font-weight:700;display:inline-flex;align-items:center}
 .list{margin:14px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
 .list li{display:flex;gap:12px;align-items:baseline;padding:13px 0;border-bottom:1px solid var(--line);font-size:16px}
@@ -201,12 +202,13 @@ function renderDay(){ const x=dayOf(sel), p=x&&x.plan, z=p&&p.zone&&zoneOf(p.zon
   else if(x.closed){ c.innerHTML=`<div class="empty">${ic}<span>휴관일입니다.</span></div>`; }
   else if(!p){ c.innerHTML=`<div class="empty">${ic}<span>휴무입니다.</span></div>`; }
   else { const rows=[];
-    if(p.time) rows.push(["근무",`<span class="num">${esc(p.time)}</span>${p.shift?` · ${esc(p.shift)}`:""}`]);
-    if(p.zone) rows.push(["휴게",/\d:\d\d/.test(p.brk||"")?`<span class="brkv num">${esc(p.brk)}</span>`:"매니저 안내에 따릅니다"]);
-    const mates=(p.mates||[]).filter(m=>m.zone); if(mates.length) rows.push(["휴게 교대",mates.map(m=>`${esc(m.zone)}${m.who?` · ${esc(m.who)}`:""}`).join("<br>")]);
+    if(p.time) rows.push(["근무",`${p.shift?`${esc(p.shift)} · `:""}<span class="num">${esc(p.time)}</span>`]);
+    if(p.seat) rows.push(["맡는 일",esc(p.seat)]);
+    if(p.time) rows.push(["휴게",/\d:\d\d/.test(p.brk||"")?`<span class="brkv num">${esc(p.brk)}</span>`:"매니저 안내에 따릅니다"]);
+    const mates=(p.mates||[]).filter(m=>m.who); if(mates.length) rows.push(["같은 조",mates.map(m=>`${esc(m.who)}${m.shift?` <span style="color:var(--sub);font-weight:500">${esc(m.shift)}</span>`:""}`).join("<br>")]);
     if(p.night) rows.push(["야간",`<span class="num">${esc(p.night)}</span>`]);
-    const head=z?`<div class="zone"><strong>${esc(z.label)}</strong><span class="floor">${esc(z.floor||"")}</span></div>`
-      :`<div class="zone"><strong>${p.extra?"지원 근무":p.night&&!p.time?"야간 근무":"근무"}</strong></div>`;
+    const head=z?`<div class="zone">${z.letter?`<span class="gl">${esc(z.letter)}</span>`:""}<strong>${esc(z.label)}</strong>${z.floor?`<span class="floor">${esc(z.floor)}</span>`:""}</div>`
+      :`<div class="zone"><strong>${p.night&&!p.time?"야간 근무":"근무"}</strong></div>`;
     c.innerHTML=head+`<ul class="list">${rows.map(([k,v])=>`<li><span class="k">${k}</span><span class="v">${v}</span></li>`).join("")}</ul>`; }
   $("#stamp").textContent=(me.test?"확인용 계정 · 그날 근무자 한 명의 일정을 보여 줍니다. ":"")+(x&&x.at?`근무표 반영 ${fmtAt(x.at)} · 바뀌면 다시 반영됩니다.`:""); }
 
@@ -221,8 +223,8 @@ function renderNotes(c,admin){ const zs=(admin?A.zones:me.zones)||[], zsel=admin
   const canWrite=admin||ks!=="manual";
   const ph={manual:"이 구역에서 할 일, 순서, 주의할 점을 적어 주세요.",notice:"바뀐 안내 사항을 적어 주세요. (예: 오늘부터 대기 줄은 왼쪽으로)",log:"근무 중 있었던 일을 남겨 주세요. (예: 15시 관람객 분실물 접수)"}[ks];
   const empty={manual:"아직 매뉴얼이 없습니다.",notice:"아직 안내가 없습니다.",log:"아직 근무 기록이 없습니다."}[ks];
-  c.innerHTML=`<div class="row"><h2 class="h2" style="flex:1">구역 기록</h2></div>
-    <div style="margin-top:12px"><select class="t" id="${admin?"aZone":"zSel"}" aria-label="구역">${zs.map(z=>`<option value="${esc(z.id)}" ${z.id===zsel?"selected":""}>${esc(z.label)}${z.floor?` (${esc(z.floor)})`:""}</option>`).join("")}</select></div>
+  c.innerHTML=`<div class="row"><h2 class="h2" style="flex:1">조별 기록</h2></div>
+    <div style="margin-top:12px"><select class="t" id="${admin?"aZone":"zSel"}" aria-label="구역">${zs.map(z=>`<option value="${esc(z.id)}" ${z.id===zsel?"selected":""}>${z.letter?esc(z.letter)+" · ":""}${esc(z.label)}${z.floor?` (${esc(z.floor)})`:""}</option>`).join("")}</select></div>
     <div class="seg" role="tablist">${KINDS.map(([k,n])=>`<button type="button" data-k="${k}" aria-pressed="${k===ks}">${n}<i class="num">${L?cnt(k):""}</i></button>`).join("")}</div>
     ${canWrite?`<div class="compose"><textarea class="t" id="${admin?"aBody":"nBody"}" maxlength="${admin?5000:2000}" placeholder="${esc(ph)}"></textarea><button class="btn" id="${admin?"aAdd":"nAdd"}" type="button">${ks==="manual"?"매뉴얼 추가":"남기기"}</button></div>`:""}
     <div class="notes">${L==null?`<p class="none">${NET}</p>`:list.length?list.map(n=>`<div class="note" data-id="${n.id}"><p>${esc(n.body)}</p>
@@ -256,7 +258,7 @@ async function openAdmin(k,typed){
 async function adminDay(d){ const r=await rpc(adb,"my_admin_day",{d}); if(!r.ok){ toast(NET); return; } A.day=d; A.data=r; renderBrk(); }
 function brkLines(){ const ppl=(A.data.people||[]), zs=A.zones, zl=id=>(zs.find(z=>z.id===id)||{}).label||"";
   const st=b=>{ const m=String(b||"").match(/(\d{1,2}):(\d\d)/); return m?+m[1]*60+ +m[2]:1e4; };
-  return ppl.filter(p=>p.zone).map(p=>({t:/\d:\d\d/.test(p.brk||"")?p.brk:"미정",n:p.name,z:zl(p.zone),s:st(p.brk)})).sort((a,b)=>a.s-b.s||a.z.localeCompare(b.z,"ko")); }
+  return ppl.filter(p=>p.time).map(p=>({t:/\d:\d\d/.test(p.brk||"")?p.brk:"미정",n:p.name,z:(p.zone?p.zone+" · ":"")+zl(p.zone)+(p.shift?" · "+p.shift:""),s:st(p.brk)})).sort((a,b)=>a.s-b.s||a.z.localeCompare(b.z,"ko")); }
 function renderBrk(){ const c=$("#brkCard"), d=A.day, day=A.data.day, L=brkLines(), today=seoulToday();
   c.innerHTML=`<div class="row"><h2 class="h2" style="flex:1">휴게표</h2>
       <button class="icon" type="button" data-dd="-1" aria-label="전날"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
