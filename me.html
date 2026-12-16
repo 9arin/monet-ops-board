@@ -208,7 +208,7 @@ function renderDay(){ const x=dayOf(sel), p=x&&x.plan, z=p&&p.zone&&zoneOf(p.zon
     const head=z?`<div class="zone"><strong>${esc(z.label)}</strong><span class="floor">${esc(z.floor||"")}</span></div>`
       :`<div class="zone"><strong>${p.extra?"지원 근무":p.night&&!p.time?"야간 근무":"근무"}</strong></div>`;
     c.innerHTML=head+`<ul class="list">${rows.map(([k,v])=>`<li><span class="k">${k}</span><span class="v">${v}</span></li>`).join("")}</ul>`; }
-  $("#stamp").textContent=x&&x.at?`근무표 반영 ${fmtAt(x.at)} · 바뀌면 다시 반영됩니다.`:""; }
+  $("#stamp").textContent=(me.test?"확인용 계정 · 그날 근무자 한 명의 일정을 보여 줍니다. ":"")+(x&&x.at?`근무표 반영 ${fmtAt(x.at)} · 바뀌면 다시 반영됩니다.`:""); }
 
 async function loadNotes(){ const c=$("#notesCard"); if(!zoneSel){ c.innerHTML=`<p class="none">구역 목록이 아직 없습니다.</p>`; return; }
   const r=await rpc(db,"my_notes",{token:lsGet(TOK),zone:zoneSel});
