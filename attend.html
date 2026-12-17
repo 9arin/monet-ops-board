@@ -58,6 +58,10 @@ h1{margin:2px 0 0;font-size:26px;font-weight:700;color:var(--brand)}
 .nm.in{border-color:var(--ok);background:var(--okbg)}
 .nm.in .st{color:var(--ok)} .nm.in .st i{background:var(--ok)}
 .nm.out .st i{background:var(--muted)}
+.nm.brk{border-color:var(--warn);background:var(--warnbg)}
+.nm.brk .st{color:var(--warn)} .nm.brk .st i{background:var(--warn)}
+.acts.brk{margin-top:10px}
+.acts.brk .big{height:56px;font-size:18px}
 .scrim{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;padding:16px;z-index:10}
 .card{background:var(--panel);border-radius:18px;padding:22px;width:min(440px,100%);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 10px 40px var(--shadow)}
 .card h3{margin:0;font-size:24px}
@@ -145,6 +149,7 @@ function note(t){ const m=$("#msg"); m.hidden=!t; m.textContent=t||""; }
 const isDown=e=>!!e&&/fetch|network|load failed|egress|quota|restricted|timed? ?out|abort/i.test(String(e.message||e));
 const ERR={pin:"비밀번호가 맞지 않아요.",nopin:"비밀번호가 아직 없어요. 닫고 이름을 다시 눌러 정해 주세요.",format:"숫자 4자리로 정해 주세요.",locked:"여러 번 틀려서 10분 동안 잠겼어요. 관리자에게 말해 주세요.",
   already_in:"이미 출근했어요.",not_in:"출근 기록이 없어요. 먼저 출근을 눌러 주세요.",kiosk:"이 태블릿 등록이 풀렸어요. 관리자가 다시 등록해 주세요.",admin:"관리자 비밀번호가 맞지 않아요.",
+  brk_already:"이미 휴게 중이에요. 돌아오면 휴게 끝을 눌러 주세요.",brk_not_in:"출근을 먼저 찍어야 휴게를 시작할 수 있어요.",brk_not_started:"휴게 시작 기록이 없어요. 휴게 시작부터 눌러 주세요.",brk_many:"오늘 휴게 기록이 너무 많아요. 관리자에게 말해 주세요.",
   down:"인터넷 연결이 잠깐 끊겼어요. 출근 또는 퇴근을 한 번 더 눌러 주세요.",server:"서버가 잠깐 응답하지 않았어요. 한 번 더 눌러 주세요."};
 
 // 진단 기록 (12/16): 비밀번호 실패 · 연결 실패를 이 기기에 모았다가 서버(att_diag)로 보내요. 보내기가 실패해도 출퇴근 동작에는 영향이 없어요
@@ -173,7 +178,9 @@ async function load(){
   const r=await call("att_board",{token:t});
   if(r.error==="kiosk"){ lsSet(TOK,null); showReg(); return; }
   if(r.error){ note(r.error==="down"?"서버에 연결할 수 없어요. 인터넷을 확인하고 잠시 뒤 새로고침해 주세요.":"불러오지 못했어요. 새로고침해 주세요."); return; }
-  note(""); people=r.people||[]; drawMain(); diagFlush();
+  note(""); people=r.people||[];
+  try{ const b=await call("att_brk_board",{token:t}); const B=b&&b.ok&&b.people||{}; people.forEach(p=>p.brk=B[p.id]||null); }catch(e){} // 휴게 상태 (12/16)
+  drawMain(); diagFlush();
 }
 function showReg(){ $("#reg").hidden=false; $("#main").hidden=true; $("#foot").hidden=true; }
 $("#regForm").onsubmit=async e=>{ e.preventDefault(); const pw=$("#regPw").value; if(!pw){ $("#regErr").textContent="관리자 비밀번호를 넣어 주세요."; return; }
@@ -184,7 +191,7 @@ $("#regForm").onsubmit=async e=>{ e.preventDefault(); const pw=$("#regPw").value
   if(!r.ok){ $("#regErr").textContent=r.error==="admin"?"관리자 비밀번호가 맞지 않아요. (여러 번 틀리면 10분 잠겨요)":r.error==="down"?"서버에 연결할 수 없어요.":"등록하지 못했어요."; return; }
   lsSet(TOK,token); $("#reg").hidden=true; $("#regErr").textContent=""; load(); };
 
-function stateOf(p){ const s=p.state||{}; if(!s.kind) return {cls:"",txt:"오늘 기록 없음"}; return s.kind==="in"?{cls:"in",txt:`출근 ${hm(s.at)}`}:{cls:"out",txt:`퇴근 ${hm(s.at)}`}; }
+function stateOf(p){ const s=p.state||{}, b=p.brk||{}; if(b.open&&s.kind==="in") return {cls:"brk",txt:`휴게 중 ${hm(b.open)}`}; if(!s.kind) return {cls:"",txt:"오늘 기록 없음"}; return s.kind==="in"?{cls:"in",txt:`출근 ${hm(s.at)}`}:{cls:"out",txt:`퇴근 ${hm(s.at)}`}; }
 function drawMain(){
   $("#main").hidden=false; $("#foot").hidden=false;
   const by={}; people.forEach(p=>{ const g=(p.roles||[])[0]; const k=GROUPS[g]?g:"~"; (by[k]=by[k]||[]).push(p); });
@@ -203,7 +210,8 @@ $("#pop").onclick=e=>{ if(e.target.id==="pop") closePop(); };
 function openPerson(p){ if(!p) return; let pin="", busy=false, shown=-1, flashT=null, first="";
   const opened=Date.now(); let taps=[], fails=0; // 진단: 누른 순서 [숫자, 연 뒤 ms, 처리 중이라 무시됨, 그때 자리 수]
   let mode=p.pin?"use":"new1"; // 비밀번호가 없으면 본인이 정해요: new1(처음) → new2(한 번 더) → use
-  const s=p.state||{}, suggest=s.kind==="in"?"out":"in";
+  const s=p.state||{}, bo=!!(p.brk&&p.brk.open), bw=(()=>{ const m=String((p.brk&&p.brk.brk)||"").match(/(\d{1,2}):(\d\d)~(\d{1,2}):(\d\d)/); if(!m||p.brk.back) return false; const n=new Date(), t=n.getHours()*60+n.getMinutes(); return t>=+m[1]*60+ +m[2]-15&&t<+m[3]*60+ +m[4]; })();
+  const suggest=bo?"bend":s.kind==="in"?(bw?"bstart":"out"):"in"; // 정해진 휴게 시간(15분 전부터)엔 휴게 시작을 앞에
   // 카드는 한 번만 그리고, 숫자를 누를 때는 점 · 버튼 상태만 바꿔요 (다시 그리면 태블릿에서 빠르게 누른 숫자가 빠져요)
   $("#pop").hidden=false; $("#pop").innerHTML=`<div class="card" role="dialog" aria-modal="true" aria-label="${esc(p.name)} 출퇴근">
     <h3>${esc(p.name)}</h3><div class="sub">${stateOf(p).txt}</div>
@@ -211,16 +219,18 @@ function openPerson(p){ if(!p) return; let pin="", busy=false, shown=-1, flashT=
     <div class="dots">${[0,1,2,3].map(()=>`<i></i>`).join("")}</div>
     <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" class="fn" data-k="c">지우기</button><button type="button" data-k="0">0</button><button type="button" class="fn" data-k="b">←</button></div>
     <div class="acts"><button type="button" class="big ${suggest==="in"?"pri":""}" data-act="in">출근</button><button type="button" class="big ${suggest==="out"?"pri":""}" data-act="out">퇴근</button></div>
+    <div class="acts brk"><button type="button" class="big ${suggest==="bstart"?"pri":""}" data-act="bstart">휴게 시작</button><button type="button" class="big ${suggest==="bend"?"pri":""}" data-act="bend">휴게 끝</button></div>
+    ${p.brk&&p.brk.brk?`<div class="sub" style="text-align:center;margin-top:8px">오늘 휴게 ${esc(p.brk.brk)}</div>`:""}
     <div class="err" role="alert"></div>
     <div class="row2"><button type="button" class="link" data-act="mine">내 기록 보기</button><button type="button" class="link" data-act="x">닫기</button></div></div>`;
   const pop=$("#pop"), dots=[...pop.querySelectorAll(".dots i")], errEl=pop.querySelector(".err"), guide=pop.querySelector(".guide");
   const GUIDE={new1:"처음이에요. 앞으로 쓸 비밀번호 4자리를 정해 주세요.",new2:"확인을 위해 같은 번호를 한 번 더 눌러 주세요."};
-  const upd=err=>{ const setup=mode!=="use";
+  const upd=err=>{ if(!pop.querySelector(".dots")) return; /* 완료 화면으로 바뀐 뒤 늦게 오는 숫자 표시 갱신은 무시 */ const setup=mode!=="use";
     dots.forEach((d,i)=>{ const dg=i===shown&&i<pin.length; d.classList.toggle("on",i<pin.length&&!dg); d.classList.toggle("dg",dg); d.textContent=dg?pin[i]:""; });
     pop.querySelector(".dots").setAttribute("aria-label",`입력한 자리수 ${pin.length}`);
     guide.hidden=!setup; guide.textContent=GUIDE[mode]||"";
-    pop.querySelector(".acts").hidden=setup; pop.querySelector("[data-act=mine]").hidden=setup;
-    pop.querySelectorAll("[data-act=in],[data-act=out],[data-act=mine]").forEach(b=>b.classList.toggle("wait",pin.length<4||busy));
+    pop.querySelector(".acts").hidden=setup; pop.querySelector(".acts.brk").hidden=setup; pop.querySelector("[data-act=mine]").hidden=setup;
+    pop.querySelectorAll("[data-act=in],[data-act=out],[data-act=bstart],[data-act=bend],[data-act=mine]").forEach(b=>b.classList.toggle("wait",pin.length<4||busy));
     if(err!==undefined) errEl.textContent=err||""; armIdle(); };
   // 비밀번호 정하기: 4자리를 두 번 똑같이 누르면 저장
   const setupStep=async()=>{ if(mode==="new1"){ first=pin; pin=""; shown=-1; mode="new2"; upd(""); return; }
@@ -244,6 +254,9 @@ function openPerson(p){ if(!p) return; let pin="", busy=false, shown=-1, flashT=
     if(pin.length<4){ upd("비밀번호 4자리를 먼저 눌러 주세요."); return; } busy=true; upd("확인 중…");
     const tried=pin, pinDiag=r=>{ try{ if(r.error==="pin"||r.error==="locked"){ fails++; diag("pin",p.id,{fn:a,err:r.error,left:r.left,taps:taps.slice()},{try:tried}); taps=[]; } else if(!r.error&&fails){ diag("pinok",p.id,{fn:a,fails,taps:taps.slice()}); fails=0; taps=[]; } }catch(e){} };
     if(a==="mine"){ const r=await call("att_mine",{token:lsGet(TOK),pid:p.id,pin}); busy=false; pinDiag(r); if(r.error){ fail(r); return; } showMine(p,r.logs||[]); return; }
+    if(a==="bstart"||a==="bend"){ const r=await call("att_brk",{token:lsGet(TOK),p_pid:p.id,pin,kind:a==="bstart"?"start":"end"}); busy=false; pinDiag(r);
+      if(!r.ok&&r._retried&&(r.error==="brk_already"||r.error==="brk_not_started")){ pin=""; shown=-1; upd("연결이 끊겼다 이어지는 사이에 이미 기록된 것 같아요. 닫고 이름 옆 상태를 확인해 주세요."); return; }
+      if(!r.ok){ fail(r); return; } showBrkDone(p,r); return; }
     const r=await call("att_punch",{token:lsGet(TOK),pid:p.id,pin,kind:a}); busy=false; pinDiag(r);
     if(!r.ok&&r._retried&&(r.error==="already_in"||r.error==="not_in")){ pin=""; shown=-1; upd("연결이 끊겼다 이어지는 사이에 이미 기록된 것 같아요. 닫고 이름 옆 상태를 확인해 주세요."); return; }
     if(!r.ok){ fail(r); return; }
@@ -251,6 +264,12 @@ function openPerson(p){ if(!p) return; let pin="", busy=false, shown=-1, flashT=
   upd("");
   window.onkeydown=e=>{ if($("#pop").hidden||!$("#pop .pad")) return; if(/^\d$/.test(e.key)) key(e.key); else if(e.key==="Backspace") key("b"); else if(e.key==="Enter") act(suggest); else if(e.key==="Escape") closePop(); };
 }
+function showBrkDone(p,r){ const st=r.kind==="start", m=r.since?Math.round((new Date(r.at)-new Date(r.since))/60000):null;
+  $("#pop").innerHTML=`<div class="card done" role="status"><div class="ck"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h3>${esc(p.name)}님 ${st?"휴게 시작":"휴게 끝"}</h3><div class="t">${hm(r.at)}</div><div class="sub">${st?(r.plan?`오늘 휴게 ${esc(r.plan)} · 돌아오면 휴게 끝을 눌러 주세요.`:"돌아오면 휴게 끝을 눌러 주세요."):`${m!=null?`${m}분 쉬었어요. `:""}다시 자리로 가 주세요.`}</div>
+    <button type="button" class="big pri" style="width:100%;margin-top:14px" data-act="x">확인</button></div>`;
+  $("#pop").querySelector("[data-act]").onclick=()=>{ closePop(); load(); };
+  armIdle(4000); }
 function dur(a,b){ const m=Math.round((new Date(b)-new Date(a))/60000); return m>0?`${Math.floor(m/60)}시간${m%60?` ${m%60}분`:""}`:""; }
 function showDone(p,r){ const isIn=r.kind==="in";
   $("#pop").innerHTML=`<div class="card done" role="status"><div class="ck ${isIn?"":"o"}"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>

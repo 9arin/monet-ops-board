@@ -101,10 +101,14 @@ input.pin{letter-spacing:10px;font-size:22px;text-align:center}
 .brked .btn{height:48px;font-size:16px}
 .tag.bad{background:var(--badTint);color:var(--bad)}
 .btn.sage{background:var(--sage);color:var(--onSage)}
-.brkpan{display:grid;gap:10px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
-.brkpan .st{font-size:16px;line-height:1.5}
-.brkpan .st b{color:var(--sageDeep)}
-.brkpan .done{font-size:15px;color:var(--sub)}
+.brkbox{margin-top:14px;padding:16px;border-radius:14px;background:var(--field);display:grid;gap:6px}
+.brkbox .bt{font:700 20px/1.35 Paperlogy,Freesentation,sans-serif}
+.brkbox .bs{font-size:15px;line-height:1.55;color:var(--sub)}
+.brkbox .bs b{color:var(--ink)}
+.brkbox .bl{font-size:14px;color:var(--sub)}
+.brkbox.on{background:var(--sage);color:var(--onSage)}
+.brkbox.on .bs,.brkbox.on .bl,.brkbox.on .bs b{color:var(--onSage)}
+.brkbox.past .bt{color:var(--sub)}
 .warn{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:var(--badTint);color:var(--bad);font-size:14px;line-height:1.55}
 .brkrow .t{font-weight:700;color:var(--sageDeep)}
 .brkrow .n{font-weight:700}
@@ -225,24 +229,13 @@ function renderDay(){ const x=dayOf(sel), p=x&&x.plan, z=p&&p.zone&&zoneOf(p.zon
     if(p.time) rows.push(["휴게",/\d:\d\d/.test(p.brk||"")?`<span class="brkv num">${esc(p.brk)}</span>${p.cover?`<br><span style="color:var(--sub);font-size:14px">휴게 동안 매니저가 자리를 대신합니다</span>`:""}`:"매니저 안내에 따릅니다"]);
     const mates=(p.mates||[]).filter(m=>m.who); if(mates.length) rows.push(["같은 조",mates.map(m=>`${esc(m.who)}${m.shift?` <span style="color:var(--sub);font-weight:500">${esc(m.shift)}</span>`:""}`).join("<br>")]);
     if(p.night) rows.push(["야간",`<span class="num">${esc(p.night)}</span>`]);
+    const today=sel===me.today&&p.time;
     const head=z?`<div class="zone">${z.letter?`<span class="gl">${esc(z.letter)}</span>`:""}<strong>${esc(z.label)}</strong>${z.floor?`<span class="floor">${esc(z.floor)}</span>`:""}</div>`
       :`<div class="zone"><strong>${p.night&&!p.time?"야간 근무":"근무"}</strong></div>`;
-    c.innerHTML=head+`<ul class="list">${rows.map(([k,v])=>`<li><span class="k">${k}</span><span class="v">${v}</span></li>`).join("")}</ul>`+(sel===me.today&&p.time?brkPanel():"");
-    bindBrk(); }
+    c.innerHTML=head+`<ul class="list">${rows.map(([k,v])=>`<li><span class="k">${k}</span><span class="v">${v}</span></li>`).join("")}</ul>`;
+ }
   $("#stamp").textContent=(me.test?"확인용 계정 · 그날 근무자 한 명의 일정을 보여 줍니다. ":"")+(x&&x.at?`근무표 반영 ${fmtAt(x.at)} · 바뀌면 다시 반영됩니다.`:""); }
 
-function brkPanel(){ const L=me.brkLog||[], P=pairs(L), open=P.length&&!P[P.length-1].b, last=L[L.length-1], undo=last&&(Date.now()-new Date(last.at))<3*60000;
-  const done=P.filter(x=>x.b).map(x=>`<div class="done num">휴게 ${tHM(x.a)}~${tHM(x.b)} (${mins(x.a,x.b)}분)</div>`).join("");
-  return `<div class="brkpan">${done}${open?`<div class="st"><b class="num">${tHM(P[P.length-1].a)}</b>부터 휴게 중입니다.</div>`:""}
-    <button class="btn sage" type="button" id="bBrk" data-k="${open?"end":"start"}">${open?"휴게 끝 · 자리로 복귀":"휴게 시작"}</button>
-    ${undo?`<button class="btn line" type="button" id="bBrkUndo">방금 누른 것 취소</button>`:""}</div>`; }
-function bindBrk(){ const b=$("#bBrk"), u=$("#bBrkUndo");
-  const go=async k=>{ if(b) b.disabled=true; const r=await rpc(db,"my_brk_punch",{token:lsGet(TOK),kind:k});
-    if(r.error==="login"){ lsSet(TOK,null); show("vLogin"); return; }
-    if(!r.ok){ toast(r.error==="late"?"3분이 지나 취소할 수 없습니다. 매니저에게 말해 주세요.":r.error==="nowork"?"오늘 근무가 없습니다.":r.error?"이미 반영되었습니다. 화면을 새로 불러옵니다.":NET); if(r.error) loadMe(true); else if(b) b.disabled=false; return; }
-    me.brkLog=r.log; toast(k==="start"?"휴게를 시작했습니다.":k==="end"?"복귀했습니다.":"취소했습니다."); renderDay(); };
-  if(b) b.onclick=()=>go(b.dataset.k); if(u) u.onclick=()=>go("undo");
-  clearTimeout(bindBrk.t); if(u) bindBrk.t=setTimeout(()=>{ if(sel===me.today) renderDay(); },3*60000); }
 async function loadNotes(){ const c=$("#notesCard"); if(!zoneSel){ c.innerHTML=`<p class="none">구역 목록이 아직 없습니다.</p>`; return; }
   const r=await rpc(db,"my_notes",{token:lsGet(TOK),zone:zoneSel});
   if(r.error==="login"){ lsSet(TOK,null); show("vLogin"); return; }
