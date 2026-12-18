@@ -59,7 +59,14 @@ h1{margin:2px 0 0;font-size:26px;font-weight:700;color:var(--brand)}
 /* 아이패드 (12/18): 조를 가로로 나란히(가로 화면 5칸 · 세로 화면 3칸), 조 안에서 이름을 아래로 쌓아 화면을 채워요 */
 #main{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;align-items:start}
 #main>.msg{grid-column:1/-1}
-.grp{margin:0;background:var(--soft);border-radius:16px;padding:10px}
+.grp{margin:0;background:var(--soft);border-radius:16px;padding:10px;border:2px solid transparent}
+.grp.gap{border-color:var(--bad);background:var(--badbg)}
+.gapw{display:grid;gap:8px;margin:0 0 14px}
+.gapw div{background:var(--bad);color:var(--bg);border-radius:14px;padding:12px 16px;font-size:16px;animation:gapblink 1.6s ease-in-out infinite}
+.gapw b{font-size:20px}
+.gapw span{display:block;font-size:15px;margin-top:2px}
+@keyframes gapblink{50%{opacity:.75}}
+@media (prefers-reduced-motion:reduce){.gapw div{animation:none}}
 .grp h2{font-size:14px;font-weight:600;color:var(--muted);margin:2px 2px 10px;line-height:1.35}
 .grp h2 .gl{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--brand);color:var(--bg);font-size:13px;margin-right:6px}
 .names{display:grid;grid-template-columns:1fr;gap:8px}
@@ -133,6 +140,7 @@ footer button{background:none;border:0;color:var(--muted);font-size:13px;text-de
     <div class="clock"><b id="clk" class="num">--:--</b><span id="dte"></span></div>
   </header>
   <div id="msg" class="msg" hidden></div>
+  <div id="gap" class="gapw" role="alert" hidden></div>
   <div id="sum" class="sum" hidden></div>
   <section id="reg" class="reg" hidden>
     <h2>이 태블릿 등록</h2>
@@ -212,7 +220,7 @@ async function load(){
   planOk=false; try{ const b=await call("att_brk_board",{token:t}); const B=b&&b.ok&&b.people||{}; planOk=!!(b&&b.ok); people.forEach(p=>p.brk=B[p.id]||null); }catch(e){} // 휴게 상태 (12/16) · 오늘 근무표에 있는 사람 = brk 가 있는 사람 (12/18)
   drawMain(); diagFlush();
 }
-function showReg(){ $("#reg").hidden=false; $("#main").hidden=true; $("#foot").hidden=true; $("#sum").hidden=true; }
+function showReg(){ $("#reg").hidden=false; $("#main").hidden=true; $("#foot").hidden=true; $("#sum").hidden=true; $("#gap").hidden=true; }
 $("#regForm").onsubmit=async e=>{ e.preventDefault(); const pw=$("#regPw").value; if(!pw){ $("#regErr").textContent="관리자 비밀번호를 넣어 주세요."; return; }
   $("#regErr").textContent="확인 중…";
   const a=new Uint8Array(32); crypto.getRandomValues(a); const token=[...a].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -221,6 +229,13 @@ $("#regForm").onsubmit=async e=>{ e.preventDefault(); const pw=$("#regPw").value
   if(!r.ok){ $("#regErr").textContent=r.error==="admin"?"관리자 비밀번호가 맞지 않아요. (여러 번 틀리면 10분 잠겨요)":r.error==="down"?"서버에 연결할 수 없어요.":"등록하지 못했어요."; return; }
   lsSet(TOK,token); $("#reg").hidden=true; $("#regErr").textContent=""; load(); };
 
+// 오늘 서는 조: 근무표(my_plan zone)가 있으면 그것, 없으면 역할 부여의 첫 조 (12/18)
+const zoneOf=p=>(p.brk&&p.brk.zone)||(p.roles||[])[0]||"";
+// 오늘 근무표에 있는 사람: 16번 SQL 뒤에는 zone/brk 로 판단(휴게 기록만 있는 사람 제외), 그 전 버전은 brk 가 있으면 근무표
+const planned=p=>!!p.brk&&("zone" in p.brk?!!(p.brk.zone||p.brk.brk):true);
+// 빈자리: 그 조에 출근한 사람이 있는데 전부 휴게 중이라 자리에 아무도 없음
+function gaps(){ return Object.keys(GROUPS).map(z=>{ const w=people.filter(p=>(p.state||{}).kind==="in"&&zoneOf(p)===z);
+  return w.length&&w.every(p=>p.brk&&p.brk.open)?{z,who:w}:null; }).filter(Boolean); }
 function brkState(p){ const s=p.state||{}, b=p.brk||{}, plan=b.brk||"";
   // 휴게 탭: 칸마다 위 = 상태, 아래 = 시각. 색은 휴게 중 · 기록 없음에만 (12/18)
   if(b.open&&s.kind==="in"){ const m=Math.max(0,Math.round((Date.now()-new Date(b.open))/60000)); return {cls:"brk",txt:"휴게 중",tm:`${hm(b.open)}부터 ${m}분`}; }
@@ -232,9 +247,12 @@ function brkState(p){ const s=p.state||{}, b=p.brk||{}, plan=b.brk||"";
 function stateOf(p){ if(BRK) return brkState(p); const s=p.state||{}, b=p.brk||{}; if(b.open&&s.kind==="in") return {cls:"brk",txt:`휴게 중 ${hm(b.open)}`}; if(!s.kind) return {cls:"",txt:"오늘 기록 없음"}; return s.kind==="in"?{cls:"in",txt:`출근 ${hm(s.at)}`}:{cls:"out",txt:`퇴근 ${hm(s.at)}`}; }
 let planOk=false;
 /* 오늘 출근 예정(운영 보드 근무표에 오늘 시간이 있는 사람) · 지금 출근(마지막 기록이 출근, 휴게 중 포함) */
+function drawGap(){ const g=gaps(); $("#gap").hidden=!g.length;
+  $("#gap").innerHTML=g.map(x=>`<div><b>${x.z}조 자리가 비었어요</b> · ${esc(GROUPS[x.z])}<span>모두 휴게 중: ${x.who.map(p=>`${esc(p.name)} ${hm(p.brk.open)}~`).join(", ")} — 한 명은 먼저 돌아와 주세요.</span></div>`).join("");
+  return new Set(g.map(x=>x.z)); }
 function drawSum(){
   const inNow=people.filter(p=>(p.state||{}).kind==="in"), onBrk=inNow.filter(p=>p.brk&&p.brk.open);
-  const plan=people.filter(p=>p.brk), notYet=plan.filter(p=>!(p.state||{}).kind);
+  const plan=people.filter(planned), notYet=plan.filter(p=>!(p.state||{}).kind);
   $("#sum").hidden=!people.length;
   if(BRK){ const done=people.filter(p=>p.brk&&p.brk.back&&!p.brk.open), wait=inNow.filter(p=>p.brk&&p.brk.brk&&!p.brk.open&&!p.brk.back);
     const late=inNow.filter(p=>brkState(p).cls==="late").length;
@@ -244,11 +262,11 @@ function drawSum(){
     +`<div class="now"><span>지금 출근</span><b>${inNow.length}<small>명</small></b>${onBrk.length?`<em>휴게 중 ${onBrk.length}명</em>`:""}</div>`;
 }
 function drawMain(){
-  $("#main").hidden=false; $("#foot").hidden=false; drawSum();
-  const by={}; people.forEach(p=>{ const g=(p.roles||[])[0]; const k=GROUPS[g]?g:"~"; (by[k]=by[k]||[]).push(p); });
+  $("#main").hidden=false; $("#foot").hidden=false; drawSum(); const gapSet=drawGap();
+  const by={}; people.forEach(p=>{ const g=zoneOf(p); const k=GROUPS[g]?g:"~"; (by[k]=by[k]||[]).push(p); });
   const ko=(a,b)=>String(a.name).localeCompare(String(b.name),"ko",{numeric:true});
   const keys=[...Object.keys(GROUPS),"~"].filter(k=>by[k]);
-  $("#main").innerHTML=people.length?keys.map(k=>`<section class="grp"><h2>${k==="~"?"조 없음":`<span class="gl">${k}</span>${esc(GROUPS[k])}`}</h2><div class="names">${by[k].sort(ko).map(p=>{ const s=stateOf(p);
+  $("#main").innerHTML=people.length?keys.map(k=>`<section class="grp${gapSet.has(k)?" gap":""}"><h2>${k==="~"?"조 없음":`<span class="gl">${k}</span>${esc(GROUPS[k])}`}</h2><div class="names">${by[k].sort(ko).map(p=>{ const s=stateOf(p);
     return `<button type="button" class="nm ${s.cls}" data-p="${esc(p.id)}"><b>${esc(p.name)}</b><span class="st"><i></i>${s.txt}</span>${BRK?`<span class="tm">${esc(s.tm||"")}</span>`:""}</button>`; }).join("")}</div></section>`).join("")
     :`<p class="msg">명단이 비어 있어요. 운영 보드의 인력 › 역할 부여에서 사람을 넣어 주세요.</p>`;
   document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>openPerson(people.find(p=>p.id===b.dataset.p)));
