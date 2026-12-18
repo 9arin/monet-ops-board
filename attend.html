@@ -38,7 +38,7 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
-.wrap{max-width:1100px;margin:0 auto}
+.wrap{max-width:1400px;margin:0 auto}
 header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 .eyebrow{font-size:13px;letter-spacing:.08em;color:var(--muted)}
 h1{margin:2px 0 0;font-size:26px;font-weight:700;color:var(--brand)}
@@ -56,10 +56,13 @@ h1{margin:2px 0 0;font-size:26px;font-weight:700;color:var(--brand)}
 .sum b small{font-family:var(--f-ui);font-size:16px;font-weight:500;margin-left:2px}
 .sum em{display:block;font-style:normal;font-size:13px;color:var(--muted)}
 .sum .now b{color:var(--ok)}
-.grp{margin:0 0 18px}
-.grp h2{font-size:14px;font-weight:600;color:var(--muted);margin:0 0 8px}
+/* 아이패드 (12/18): 조를 가로로 나란히(가로 화면 5칸 · 세로 화면 3칸), 조 안에서 이름을 아래로 쌓아 화면을 채워요 */
+#main{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;align-items:start}
+#main>.msg{grid-column:1/-1}
+.grp{margin:0;background:var(--soft);border-radius:16px;padding:10px}
+.grp h2{font-size:14px;font-weight:600;color:var(--muted);margin:2px 2px 10px;line-height:1.35}
 .grp h2 .gl{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--brand);color:var(--bg);font-size:13px;margin-right:6px}
-.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.names{display:grid;grid-template-columns:1fr;gap:8px}
 .nm{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 14px;text-align:left;min-height:84px;
   display:flex;flex-direction:column;justify-content:space-between;gap:6px;box-shadow:0 1px 2px var(--shadow)}
 .nm b{font-size:19px;font-weight:600}
@@ -120,7 +123,7 @@ td.r,th.r{text-align:right}
 .reg .big{width:100%;margin-top:16px}
 footer{margin-top:24px;text-align:center}
 footer button{background:none;border:0;color:var(--muted);font-size:13px;text-decoration:underline}
-@media (max-width:520px){ .clock b{font-size:34px} h1{font-size:22px} .tabs button{padding:6px 16px;font-size:18px} .names{grid-template-columns:repeat(2,1fr)} }
+@media (max-width:520px){ .clock b{font-size:34px} h1{font-size:22px} .tabs button{padding:6px 16px;font-size:18px} .names{grid-template-columns:repeat(2,1fr)} #main{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
