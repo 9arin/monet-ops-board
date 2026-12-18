@@ -68,6 +68,8 @@ h1{margin:2px 0 0;font-size:26px;font-weight:700;color:var(--brand)}
 .nm.brk{border-color:var(--warn);background:var(--warnbg)}
 .nm.brk .st{color:var(--warn)} .nm.brk .st i{background:var(--warn)}
 .acts.brk{margin-top:10px}
+.brkmode .acts:not(.brk),.brkmode [data-act=mine]{display:none!important}
+.brkmode .acts.brk{margin-top:14px}
 .acts.brk .big{height:56px;font-size:18px}
 .scrim{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;padding:16px;z-index:10}
 .card{background:var(--panel);border-radius:18px;padding:22px;width:min(440px,100%);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 10px 40px var(--shadow)}
@@ -150,15 +152,18 @@ const hm=d=>{ d=new Date(d); return `${String(d.getHours()).padStart(2,"0")}:${S
 const DAYS=["일","월","화","수","목","금","토"];
 const ymd=d=>{ d=new Date(d); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 let people=[], idle=null;
+// 휴게 전용 화면 (12/18): break.html → attend.html?mode=brk. 이름 → 비밀번호 → 휴게 시작 · 휴게 끝만 보여요
+const BRK=new URLSearchParams(location.search).get("mode")==="brk";
+if(BRK){ document.title="MONET 100 휴게"; document.documentElement.classList.add("brkmode"); }
 
 function tick(){ const d=new Date(); $("#clk").textContent=hm(d); $("#dte").textContent=`${d.getMonth()+1}월 ${d.getDate()}일 (${DAYS[d.getDay()]})`; }
-setInterval(tick,1000); tick();
+setInterval(tick,1000); tick(); if(BRK) $("h1").textContent="휴게";
 function note(t){ const m=$("#msg"); m.hidden=!t; m.textContent=t||""; }
 const isDown=e=>!!e&&/fetch|network|load failed|egress|quota|restricted|timed? ?out|abort/i.test(String(e.message||e));
 const ERR={pin:"비밀번호가 맞지 않아요.",nopin:"비밀번호가 아직 없어요. 닫고 이름을 다시 눌러 정해 주세요.",format:"숫자 4자리로 정해 주세요.",locked:"여러 번 틀려서 10분 동안 잠겼어요. 관리자에게 말해 주세요.",
   already_in:"이미 출근했어요.",not_in:"출근 기록이 없어요. 먼저 출근을 눌러 주세요.",kiosk:"이 태블릿 등록이 풀렸어요. 관리자가 다시 등록해 주세요.",admin:"관리자 비밀번호가 맞지 않아요.",
   brk_already:"이미 휴게 중이에요. 돌아오면 휴게 끝을 눌러 주세요.",brk_not_in:"출근을 먼저 찍어야 휴게를 시작할 수 있어요.",brk_not_started:"휴게 시작 기록이 없어요. 휴게 시작부터 눌러 주세요.",brk_many:"오늘 휴게 기록이 너무 많아요. 관리자에게 말해 주세요.",
-  down:"인터넷 연결이 잠깐 끊겼어요. 출근 또는 퇴근을 한 번 더 눌러 주세요.",server:"서버가 잠깐 응답하지 않았어요. 한 번 더 눌러 주세요."};
+  down:"인터넷 연결이 잠깐 끊겼어요. 누른 버튼을 한 번 더 눌러 주세요.",server:"서버가 잠깐 응답하지 않았어요. 한 번 더 눌러 주세요."};
 
 // 진단 기록 (12/16): 비밀번호 실패 · 연결 실패를 이 기기에 모았다가 서버(att_diag)로 보내요. 보내기가 실패해도 출퇴근 동작에는 영향이 없어요
 const DQ="att-diag-q", T0=Date.now(); let wakeAt=0, diagBusy=false;
@@ -199,13 +204,21 @@ $("#regForm").onsubmit=async e=>{ e.preventDefault(); const pw=$("#regPw").value
   if(!r.ok){ $("#regErr").textContent=r.error==="admin"?"관리자 비밀번호가 맞지 않아요. (여러 번 틀리면 10분 잠겨요)":r.error==="down"?"서버에 연결할 수 없어요.":"등록하지 못했어요."; return; }
   lsSet(TOK,token); $("#reg").hidden=true; $("#regErr").textContent=""; load(); };
 
-function stateOf(p){ const s=p.state||{}, b=p.brk||{}; if(b.open&&s.kind==="in") return {cls:"brk",txt:`휴게 중 ${hm(b.open)}`}; if(!s.kind) return {cls:"",txt:"오늘 기록 없음"}; return s.kind==="in"?{cls:"in",txt:`출근 ${hm(s.at)}`}:{cls:"out",txt:`퇴근 ${hm(s.at)}`}; }
+function brkState(p){ const s=p.state||{}, b=p.brk||{}, plan=b.brk?` · 예정 ${b.brk}`:"";
+  if(b.open&&s.kind==="in"){ const m=Math.max(0,Math.round((Date.now()-new Date(b.open))/60000)); return {cls:"brk",txt:`휴게 중 ${hm(b.open)}부터 ${m}분`}; }
+  if(b.back) return {cls:"out",txt:`휴게 끝 ${hm(b.back)}`};
+  if(s.kind==="in") return {cls:"in",txt:b.brk?`휴게 예정 ${b.brk}`:"근무 중"};
+  return {cls:"",txt:(s.kind==="out"?"퇴근":"출근 전")+plan}; }
+function stateOf(p){ if(BRK) return brkState(p); const s=p.state||{}, b=p.brk||{}; if(b.open&&s.kind==="in") return {cls:"brk",txt:`휴게 중 ${hm(b.open)}`}; if(!s.kind) return {cls:"",txt:"오늘 기록 없음"}; return s.kind==="in"?{cls:"in",txt:`출근 ${hm(s.at)}`}:{cls:"out",txt:`퇴근 ${hm(s.at)}`}; }
 let planOk=false;
 /* 오늘 출근 예정(운영 보드 근무표에 오늘 시간이 있는 사람) · 지금 출근(마지막 기록이 출근, 휴게 중 포함) */
 function drawSum(){
   const inNow=people.filter(p=>(p.state||{}).kind==="in"), onBrk=inNow.filter(p=>p.brk&&p.brk.open);
   const plan=people.filter(p=>p.brk), notYet=plan.filter(p=>!(p.state||{}).kind);
   $("#sum").hidden=!people.length;
+  if(BRK){ const done=people.filter(p=>p.brk&&p.brk.back&&!p.brk.open), wait=inNow.filter(p=>p.brk&&p.brk.brk&&!p.brk.open&&!p.brk.back);
+    $("#sum").innerHTML=`<div class="now"><span>지금 휴게 중</span><b>${onBrk.length}<small>명</small></b>${wait.length?`<em>휴게 전 ${wait.length}명</em>`:""}</div>`
+      +`<div><span>오늘 휴게 끝</span><b>${done.length}<small>명</small></b><em>지금 근무 ${inNow.length-onBrk.length}명</em></div>`; return; }
   $("#sum").innerHTML=`<div><span>오늘 출근 예정</span><b>${planOk?plan.length:"–"}<small>명</small></b>${planOk&&notYet.length?`<em>아직 출근 전 ${notYet.length}명</em>`:""}</div>`
     +`<div class="now"><span>지금 출근</span><b>${inNow.length}<small>명</small></b>${onBrk.length?`<em>휴게 중 ${onBrk.length}명</em>`:""}</div>`;
 }
@@ -228,9 +241,9 @@ function openPerson(p){ if(!p) return; let pin="", busy=false, shown=-1, flashT=
   const opened=Date.now(); let taps=[], fails=0; // 진단: 누른 순서 [숫자, 연 뒤 ms, 처리 중이라 무시됨, 그때 자리 수]
   let mode=p.pin?"use":"new1"; // 비밀번호가 없으면 본인이 정해요: new1(처음) → new2(한 번 더) → use
   const s=p.state||{}, bo=!!(p.brk&&p.brk.open), bw=(()=>{ const m=String((p.brk&&p.brk.brk)||"").match(/(\d{1,2}):(\d\d)~(\d{1,2}):(\d\d)/); if(!m||p.brk.back) return false; const n=new Date(), t=n.getHours()*60+n.getMinutes(); return t>=+m[1]*60+ +m[2]-15&&t<+m[3]*60+ +m[4]; })();
-  const suggest=bo?"bend":s.kind==="in"?(bw?"bstart":"out"):"in"; // 정해진 휴게 시간(15분 전부터)엔 휴게 시작을 앞에
+  const suggest=BRK?(bo?"bend":"bstart"):bo?"bend":s.kind==="in"?(bw?"bstart":"out"):"in"; // 정해진 휴게 시간(15분 전부터)엔 휴게 시작을 앞에
   // 카드는 한 번만 그리고, 숫자를 누를 때는 점 · 버튼 상태만 바꿔요 (다시 그리면 태블릿에서 빠르게 누른 숫자가 빠져요)
-  $("#pop").hidden=false; $("#pop").innerHTML=`<div class="card" role="dialog" aria-modal="true" aria-label="${esc(p.name)} 출퇴근">
+  $("#pop").hidden=false; $("#pop").innerHTML=`<div class="card" role="dialog" aria-modal="true" aria-label="${esc(p.name)} ${BRK?"휴게":"출퇴근"}">
     <h3>${esc(p.name)}</h3><div class="sub">${stateOf(p).txt}</div>
     <div class="guide"></div>
     <div class="dots">${[0,1,2,3].map(()=>`<i></i>`).join("")}</div>
@@ -246,7 +259,7 @@ function openPerson(p){ if(!p) return; let pin="", busy=false, shown=-1, flashT=
     dots.forEach((d,i)=>{ const dg=i===shown&&i<pin.length; d.classList.toggle("on",i<pin.length&&!dg); d.classList.toggle("dg",dg); d.textContent=dg?pin[i]:""; });
     pop.querySelector(".dots").setAttribute("aria-label",`입력한 자리수 ${pin.length}`);
     guide.hidden=!setup; guide.textContent=GUIDE[mode]||"";
-    pop.querySelector(".acts").hidden=setup; pop.querySelector(".acts.brk").hidden=setup; pop.querySelector("[data-act=mine]").hidden=setup;
+    pop.querySelector(".acts:not(.brk)").hidden=setup; pop.querySelector(".acts.brk").hidden=setup; pop.querySelector("[data-act=mine]").hidden=setup;
     pop.querySelectorAll("[data-act=in],[data-act=out],[data-act=bstart],[data-act=bend],[data-act=mine]").forEach(b=>b.classList.toggle("wait",pin.length<4||busy));
     if(err!==undefined) errEl.textContent=err||""; armIdle(); };
   // 비밀번호 정하기: 4자리를 두 번 똑같이 누르면 저장
@@ -254,7 +267,7 @@ function openPerson(p){ if(!p) return; let pin="", busy=false, shown=-1, flashT=
     if(pin!==first){ pin=""; first=""; shown=-1; mode="new1"; upd("두 번 누른 번호가 달라요. 처음부터 다시 정해 주세요."); return; }
     busy=true; upd("저장 중…"); const r=await call("att_set_pin",{token:lsGet(TOK),pid:p.id,pin}); busy=false; shown=-1;
     diag("pinset",p.id,{ok:!!r.ok,err:r.error||null});
-    if(r.ok){ p.pin=true; mode="use"; upd("비밀번호를 정했어요. 꼭 기억해 주세요! 이제 출근 또는 퇴근을 눌러 주세요."); return; }
+    if(r.ok){ p.pin=true; mode="use"; upd(`비밀번호를 정했어요. 꼭 기억해 주세요! 이제 ${BRK?"휴게 시작 또는 휴게 끝":"출근 또는 퇴근"}을 눌러 주세요.`); return; }
     if(r.error==="haspin"){ p.pin=true; mode="use"; pin=""; upd("이미 비밀번호가 있어요. 그 번호로 눌러 주세요."); return; }
     pin=""; first=""; mode="new1"; upd(ERR[r.error]||"저장하지 못했어요. 잠시 뒤 다시 해 주세요."); };
   const key=k=>{ if(busy) return; if(k==="c"){ pin=""; shown=-1; } else if(k==="b"){ pin=pin.slice(0,-1); shown=-1; }
@@ -315,7 +328,7 @@ const MY_SRC=srcOf(document); let lastTouch=Date.now();
 async function checkUpdate(){ if(!$("#pop").hidden||Date.now()-lastTouch<60000) return;
   try{ const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
     const src=srcOf(new DOMParser().parseFromString(await r.text(),"text/html"));
-    if(src&&src!==MY_SRC&&$("#pop").hidden) location.replace(location.pathname+"?v="+Date.now()); }catch(e){} }
+    if(src&&src!==MY_SRC&&$("#pop").hidden) location.replace(location.pathname+"?"+(BRK?"mode=brk&":"")+"v="+Date.now()); }catch(e){} }
 setInterval(checkUpdate,5*60000);
 load(); setInterval(()=>{ if($("#pop").hidden&&lsGet(TOK)) load(); },60000); // 1분마다 출근 상태만 새로
 // 화면이 꺼졌다 켜지면(잠자기 → 깨어남) 바로 명단 · 상태를 새로 불러와요
