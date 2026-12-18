@@ -42,6 +42,9 @@ button{cursor:pointer}
 header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 .eyebrow{font-size:13px;letter-spacing:.08em;color:var(--muted)}
 h1{margin:2px 0 0;font-size:26px;font-weight:700;color:var(--brand)}
+.tabs{display:inline-flex;gap:4px;margin-top:6px;padding:4px;border-radius:14px;background:var(--soft);border:1px solid var(--line)}
+.tabs button{border:0;background:none;border-radius:10px;padding:8px 22px;font-size:20px;font-weight:700;color:var(--muted);min-height:48px}
+.tabs button.on{background:var(--brand);color:var(--bg)}
 .clock{text-align:right}
 .clock b{display:block;font-family:var(--f-num);font-size:44px;line-height:1;font-weight:500}
 .clock span{color:var(--muted);font-size:15px}
@@ -65,6 +68,12 @@ h1{margin:2px 0 0;font-size:26px;font-weight:700;color:var(--brand)}
 .nm.in{border-color:var(--ok);background:var(--okbg)}
 .nm.in .st{color:var(--ok)} .nm.in .st i{background:var(--ok)}
 .nm.out .st i{background:var(--muted)}
+.nm.late{border-color:var(--bad);background:var(--badbg)}
+.nm.late .st{color:var(--bad)} .nm.late .st i{background:var(--bad)}
+.nm .tm{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);min-height:22px;margin-top:-4px}
+.brkmode .nm{min-height:104px}
+.nm.bdone .st{color:var(--ok)} .nm.bdone .st i{background:var(--ok)}
+.nm.off{opacity:.55}
 .nm.brk{border-color:var(--warn);background:var(--warnbg)}
 .nm.brk .st{color:var(--warn)} .nm.brk .st i{background:var(--warn)}
 .acts.brk{margin-top:10px}
@@ -111,13 +120,13 @@ td.r,th.r{text-align:right}
 .reg .big{width:100%;margin-top:16px}
 footer{margin-top:24px;text-align:center}
 footer button{background:none;border:0;color:var(--muted);font-size:13px;text-decoration:underline}
-@media (max-width:520px){ .clock b{font-size:34px} h1{font-size:22px} .names{grid-template-columns:repeat(2,1fr)} }
+@media (max-width:520px){ .clock b{font-size:34px} h1{font-size:22px} .tabs button{padding:6px 16px;font-size:18px} .names{grid-template-columns:repeat(2,1fr)} }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div><div class="eyebrow">MONET 100</div><h1>출퇴근</h1></div>
+    <div><div class="eyebrow">MONET 100</div><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="att">출퇴근</button><button type="button" role="tab" data-tab="brk">휴게</button></div></div>
     <div class="clock"><b id="clk" class="num">--:--</b><span id="dte"></span></div>
   </header>
   <div id="msg" class="msg" hidden></div>
@@ -153,11 +162,16 @@ const DAYS=["일","월","화","수","목","금","토"];
 const ymd=d=>{ d=new Date(d); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 let people=[], idle=null;
 // 휴게 전용 화면 (12/18): break.html → attend.html?mode=brk. 이름 → 비밀번호 → 휴게 시작 · 휴게 끝만 보여요
-const BRK=new URLSearchParams(location.search).get("mode")==="brk";
-if(BRK){ document.title="MONET 100 휴게"; document.documentElement.classList.add("brkmode"); }
+// 12/18: 한 페이지에서 [출퇴근] [휴게] 탭으로 오가요. 지금 탭은 주소(?mode=brk)에 남겨 새로고침 · 자동 업데이트 뒤에도 유지
+let BRK=new URLSearchParams(location.search).get("mode")==="brk";
+function setMode(b){ BRK=!!b; document.documentElement.classList.toggle("brkmode",BRK); document.title=`MONET 100 ${BRK?"휴게":"출퇴근"}`;
+  document.querySelectorAll("[data-tab]").forEach(t=>{ const on=(t.dataset.tab==="brk")===BRK; t.classList.toggle("on",on); t.setAttribute("aria-selected",on); });
+  try{ history.replaceState(null,"",location.pathname+(BRK?"?mode=brk":"")); }catch(e){}
+  if(!$("#main").hidden) drawMain(); }
 
 function tick(){ const d=new Date(); $("#clk").textContent=hm(d); $("#dte").textContent=`${d.getMonth()+1}월 ${d.getDate()}일 (${DAYS[d.getDay()]})`; }
-setInterval(tick,1000); tick(); if(BRK) $("h1").textContent="휴게";
+setInterval(tick,1000); tick();
+document.querySelectorAll("[data-tab]").forEach(t=>t.onclick=()=>setMode(t.dataset.tab==="brk")); setMode(BRK);
 function note(t){ const m=$("#msg"); m.hidden=!t; m.textContent=t||""; }
 const isDown=e=>!!e&&/fetch|network|load failed|egress|quota|restricted|timed? ?out|abort/i.test(String(e.message||e));
 const ERR={pin:"비밀번호가 맞지 않아요.",nopin:"비밀번호가 아직 없어요. 닫고 이름을 다시 눌러 정해 주세요.",format:"숫자 4자리로 정해 주세요.",locked:"여러 번 틀려서 10분 동안 잠겼어요. 관리자에게 말해 주세요.",
@@ -204,11 +218,14 @@ $("#regForm").onsubmit=async e=>{ e.preventDefault(); const pw=$("#regPw").value
   if(!r.ok){ $("#regErr").textContent=r.error==="admin"?"관리자 비밀번호가 맞지 않아요. (여러 번 틀리면 10분 잠겨요)":r.error==="down"?"서버에 연결할 수 없어요.":"등록하지 못했어요."; return; }
   lsSet(TOK,token); $("#reg").hidden=true; $("#regErr").textContent=""; load(); };
 
-function brkState(p){ const s=p.state||{}, b=p.brk||{}, plan=b.brk?` · 예정 ${b.brk}`:"";
-  if(b.open&&s.kind==="in"){ const m=Math.max(0,Math.round((Date.now()-new Date(b.open))/60000)); return {cls:"brk",txt:`휴게 중 ${hm(b.open)}부터 ${m}분`}; }
-  if(b.back) return {cls:"out",txt:`휴게 끝 ${hm(b.back)}`};
-  if(s.kind==="in") return {cls:"in",txt:b.brk?`휴게 예정 ${b.brk}`:"근무 중"};
-  return {cls:"",txt:(s.kind==="out"?"퇴근":"출근 전")+plan}; }
+function brkState(p){ const s=p.state||{}, b=p.brk||{}, plan=b.brk||"";
+  // 휴게 탭: 칸마다 위 = 상태, 아래 = 시각. 색은 휴게 중 · 기록 없음에만 (12/18)
+  if(b.open&&s.kind==="in"){ const m=Math.max(0,Math.round((Date.now()-new Date(b.open))/60000)); return {cls:"brk",txt:"휴게 중",tm:`${hm(b.open)}부터 ${m}분`}; }
+  if(b.back) return {cls:"bdone",txt:"휴게 끝",tm:`${hm(b.back)} 복귀`};
+  if(s.kind==="in"){ const m=plan.match(/~(\d{1,2}):(\d\d)/), n=new Date();
+    if(m&&n.getHours()*60+n.getMinutes()>=+m[1]*60+ +m[2]) return {cls:"late",txt:"휴게 기록 없음",tm:`예정 ${plan}`}; // 예정 시간이 지났는데 시작을 안 누름
+    return {cls:"",txt:plan?"휴게 예정":"근무 중",tm:plan}; }
+  return {cls:"off",txt:s.kind==="out"?"퇴근":"출근 전",tm:plan}; }
 function stateOf(p){ if(BRK) return brkState(p); const s=p.state||{}, b=p.brk||{}; if(b.open&&s.kind==="in") return {cls:"brk",txt:`휴게 중 ${hm(b.open)}`}; if(!s.kind) return {cls:"",txt:"오늘 기록 없음"}; return s.kind==="in"?{cls:"in",txt:`출근 ${hm(s.at)}`}:{cls:"out",txt:`퇴근 ${hm(s.at)}`}; }
 let planOk=false;
 /* 오늘 출근 예정(운영 보드 근무표에 오늘 시간이 있는 사람) · 지금 출근(마지막 기록이 출근, 휴게 중 포함) */
@@ -217,7 +234,8 @@ function drawSum(){
   const plan=people.filter(p=>p.brk), notYet=plan.filter(p=>!(p.state||{}).kind);
   $("#sum").hidden=!people.length;
   if(BRK){ const done=people.filter(p=>p.brk&&p.brk.back&&!p.brk.open), wait=inNow.filter(p=>p.brk&&p.brk.brk&&!p.brk.open&&!p.brk.back);
-    $("#sum").innerHTML=`<div class="now"><span>지금 휴게 중</span><b>${onBrk.length}<small>명</small></b>${wait.length?`<em>휴게 전 ${wait.length}명</em>`:""}</div>`
+    const late=inNow.filter(p=>brkState(p).cls==="late").length;
+    $("#sum").innerHTML=`<div class="now"><span>지금 휴게 중</span><b>${onBrk.length}<small>명</small></b><em>${[wait.length-late>0?`휴게 전 ${wait.length-late}명`:"",late?`기록 없음 ${late}명`:""].filter(Boolean).join(" · ")}</em></div>`
       +`<div><span>오늘 휴게 끝</span><b>${done.length}<small>명</small></b><em>지금 근무 ${inNow.length-onBrk.length}명</em></div>`; return; }
   $("#sum").innerHTML=`<div><span>오늘 출근 예정</span><b>${planOk?plan.length:"–"}<small>명</small></b>${planOk&&notYet.length?`<em>아직 출근 전 ${notYet.length}명</em>`:""}</div>`
     +`<div class="now"><span>지금 출근</span><b>${inNow.length}<small>명</small></b>${onBrk.length?`<em>휴게 중 ${onBrk.length}명</em>`:""}</div>`;
@@ -228,7 +246,7 @@ function drawMain(){
   const ko=(a,b)=>String(a.name).localeCompare(String(b.name),"ko",{numeric:true});
   const keys=[...Object.keys(GROUPS),"~"].filter(k=>by[k]);
   $("#main").innerHTML=people.length?keys.map(k=>`<section class="grp"><h2>${k==="~"?"조 없음":`<span class="gl">${k}</span>${esc(GROUPS[k])}`}</h2><div class="names">${by[k].sort(ko).map(p=>{ const s=stateOf(p);
-    return `<button type="button" class="nm ${s.cls}" data-p="${esc(p.id)}"><b>${esc(p.name)}</b><span class="st"><i></i>${s.txt}</span></button>`; }).join("")}</div></section>`).join("")
+    return `<button type="button" class="nm ${s.cls}" data-p="${esc(p.id)}"><b>${esc(p.name)}</b><span class="st"><i></i>${s.txt}</span>${BRK?`<span class="tm">${esc(s.tm||"")}</span>`:""}</button>`; }).join("")}</div></section>`).join("")
     :`<p class="msg">명단이 비어 있어요. 운영 보드의 인력 › 역할 부여에서 사람을 넣어 주세요.</p>`;
   document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>openPerson(people.find(p=>p.id===b.dataset.p)));
 }
