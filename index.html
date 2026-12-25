@@ -2333,7 +2333,7 @@ function nightOptions(date,crew,L,pos){ // 야간에 넣을 수 있는 사람 �
     .sort((a,b)=>(a.ok?0:1)-(b.ok?0:1)||(actDays(a.p)<WORK_DAYS?0:1)-(actDays(b.p)<WORK_DAYS?0:1)||a.h-b.h||(a.p.order||0)-(b.p.order||0)); }
 // 급여: 계약 월급(주 5일·40시간)을 기본으로, 실제 근무(근무표·바꾼 사람·대체·지원·야간 2번=1일)에 맞춰 달마다 계산
 // 그 달 급여 = 월급 × (그 달 실제 근무일 ÷ 그 달 기준 근무일), 기준 근무일 = 전시 날짜 수 × 5/7
-const PAY_MONTHLY=2300000; // 월급은 모두 230만원 고정
+const PAY_BASE=2300000, PAY_MEAL=200000, PAY_MONTHLY=PAY_BASE+PAY_MEAL; // 월급 모두 250만원 고정 (기본급 230 + 식대 20)
 const payCfg=()=>({monthly:PAY_MONTHLY});
 function payLedger(){
   const ctx=planCtx(), monthly=+payCfg().monthly||0, per={}, months={};
@@ -2353,7 +2353,7 @@ function payLedger(){
 function budgetHTML(L){
   const W=v=>Math.round(v).toLocaleString("ko-KR"), ks=Object.keys(L.months).sort(), N=alba().length, sum=f=>ks.reduce((s,k)=>s+f(k),0);
   return `<div class="panel" style="margin-top:16px"><h3>인건비 예산 <span class="small muted">알바 ${N}명 · 운영매니저 제외</span></h3>
-    <p style="margin:0 0 10px">월급은 모두 <b>${W(PAY_MONTHLY)}원 고정</b>이에요 <span class="small muted">(주 ${WORK_DAYS}일·${MAX_H}시간 · 근무표를 바꿔도 그대로)</span></p>
+    <p style="margin:0 0 10px">월급은 모두 <b>${W(PAY_MONTHLY)}원 고정</b>이에요 (기본급 ${W(PAY_BASE)}원 + 식대 ${W(PAY_MEAL)}원) <span class="small muted">(주 ${WORK_DAYS}일·${MAX_H}시간 · 근무표를 바꿔도 그대로)</span></p>
     <div class="tbl-wrap"><table><thead><tr><th>기간</th><th class="r">1인</th><th class="r">${N}명 합계</th><th class="r">주간 · 야간 근무</th></tr></thead><tbody>
       ${ks.map(k=>{const m=L.months[k]; return `<tr><td>${+k.slice(5)}월 <span class="small muted">${+m.from.slice(5,7)}/${+m.from.slice(8)}~${+m.to.slice(5,7)}/${+m.to.slice(8)}</span></td><td class="r num">${W(L.base(k))}원</td><td class="r num">${W(L.base(k)*N)}원</td><td class="r num small">${m.days}일 · ${m.nights}회</td></tr>`;}).join("")}
       <tr><td><b>${ks.length}개월 합계</b></td><td class="r num"><b>${W(sum(L.base))}원</b></td><td class="r num"><b>${W(sum(k=>L.base(k)*N))}원</b></td><td></td></tr>
