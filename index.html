@@ -2814,15 +2814,15 @@ function payBuild(mon,logs){
   const grp=p=>rolesOf(p)[0]||"~", ppl=alba().slice().sort((a,b)=>grp(a).localeCompare(grp(b))||String(pname(a)).localeCompare(String(pname(b)),"ko",{numeric:true}));
   const byP={}; logs.forEach(l=>{ const k=l.person_id+"|"+ymd(new Date(l.at)); (byP[k]=byP[k]||[]).push(l); });
   const rows=[], sum=[];
-  ppl.forEach(p=>{ const S={p,days:0,mins:0,leave:0,check:0}; sum.push(S);
+  ppl.forEach(p=>{ const S={p,days:0,mins:0,leave:0,check:0}; sum.push(S); const first=logs.filter(l=>l.person_id===p.id).map(l=>ymd(new Date(l.at))).sort()[0]||"9999"; // 처음 찍은 날 전에는 아직 안 들어온 사람이라 '기록 없음'으로 안 봐요
     dates.forEach(dt=>{ const L=(byP[p.id+"|"+dt]||[]).slice().sort((a,b)=>new Date(a.at)-new Date(b.at)), plan=attPlanned(plans[dt],p,dt)||"", lv=leaveOn(p,dt);
       if(lv){ rows.push({p,dt,plan,in:"",out:"",brk:0,mins:LEAVE_H*60,note:"연차 (유급 8시간)",leave:true}); S.leave++; }
-      if(!L.length){ if(!lv&&plan&&dt<today){ rows.push({p,dt,plan,in:"",out:"",brk:0,mins:0,note:"출퇴근 기록 없음"}); S.check++; } return; }
+      if(!L.length){ if(!lv&&plan&&dt<today&&dt>=first){ rows.push({p,dt,plan,in:"",out:"",brk:0,mins:0,note:"출퇴근 기록 없음"}); S.check++; } return; }
       const pairs=[], notes=[]; let s=null;
       L.forEach(l=>{ if(l.kind==="in"){ if(s) notes.push("퇴근 없이 다시 출근"); s=l; } else if(s){ pairs.push([s,l]); s=null; } else notes.push("출근 없이 퇴근"); });
-      if(s) notes.push("퇴근 기록 없음");
+      if(s&&dt<today) notes.push("퇴근 기록 없음"); else if(s) notes.push("아직 근무 중");
       let mins=0, brk=0; pairs.forEach(([a,b])=>{ const m=Math.max(0,Math.round((new Date(b.at)-new Date(a.at))/60000)), k=payBrk(m); mins+=m-k; brk+=k; });
-      if(notes.length) S.check++;
+      if(notes.some(n=>n!=="아직 근무 중")) S.check++;
       if(L.some(l=>l.src==="admin")) notes.push("관리자가 고친 기록");
       rows.push({p,dt,plan,in:pairs.map(x=>hmOf(x[0].at)).concat(s?[hmOf(s.at)]:[]).join(", "),out:pairs.map(x=>hmOf(x[1].at)).join(", "),brk,mins,note:notes.join(" · ")});
       if(pairs.length) S.days++; S.mins+=mins; }); });
@@ -2839,7 +2839,7 @@ function payHTML(){
   const box=b=>`<div class="panel" style="margin-top:12px">${top}${b}</div>`;
   if(P.err&&P.mon===mon) return box(`<p style="color:var(--bad)">${esc(P.err)}</p>`);
   if(!P.data||P.mon!==mon){ if(!P.loading||P.mon!==mon) setTimeout(()=>payLoad(mon),0); return box(`<p class="muted">불러오는 중…</p>`); }
-  const B=payBuild(mon,P.data.logs||[]), chk=B.rows.filter(r=>r.note&&!r.leave&&!/^관리자가 고친 기록$/.test(r.note));
+  const B=payBuild(mon,P.data.logs||[]), chk=B.rows.filter(r=>r.note&&!r.leave&&/기록 없음|없이/.test(r.note));
   return box(`<div class="tbl-wrap"><table class="paytbl"><thead><tr><th>이름</th><th class="r">근무일수</th><th class="r">근무시간</th><th class="r">연차</th><th class="r">합계 시간</th><th class="r">확인</th></tr></thead><tbody>
     ${B.sum.map(S=>`<tr><td>${esc(pname(S.p))}</td><td class="r num">${S.days}일</td><td class="r num">${hmm(S.mins)}</td><td class="r num">${S.leave?`${S.leave}일`:"-"}</td><td class="r num"><b>${hmm(S.mins+S.leave*LEAVE_H*60)}</b></td><td class="r">${S.check?`<span class="attf warn">${S.check}건</span>`:""}</td></tr>`).join("")}</tbody></table></div>
     ${chk.length?`<details class="more" style="margin-top:8px"><summary class="btn small">확인이 필요한 기록 ${chk.length}건</summary><div class="tbl-wrap" style="margin-top:8px"><table class="paytbl"><tbody>${chk.map(r=>`<tr><td>${esc(pname(r.p))}</td><td class="num">${+r.dt.slice(5,7)}/${+r.dt.slice(8)} (${DAYS[dowOf(r.dt)]})</td><td class="num">${esc(r.in||"-")}~${esc(r.out||"")}</td><td class="small">${esc(r.note)}</td></tr>`).join("")}</tbody></table></div><p class="small muted">위 주간 표에서 그 날짜 칸을 눌러 출근 · 퇴근 기록을 고치면 급여 대장에도 바로 반영돼요.</p></details>`:""}`);
