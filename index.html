@@ -436,11 +436,12 @@ td.pex{min-width:240px;text-align:left}
 td.pex .pmemo{width:100%;box-sizing:border-box}
 td.pex .pexchk{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
 td.pex .pexchk label,td.pex .pexrow{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;justify-content:flex-start}
-td.pex input[type=checkbox]{width:auto;height:auto;margin:0;flex:none}
+td.pex input[type=checkbox]{width:auto;min-width:0;height:auto;margin:0;flex:none}
+td.pex .pmemo,td.pex .pexrow input{border-color:var(--line)}
 td.pex .pexrow{margin-top:6px}
 td.pex .pexrow>span:first-child{min-width:86px;color:var(--muted)}
-td.pex .pexrow input[type=date]{width:auto;max-width:150px;padding:3px 6px}
-td.pex .pexrow input[type=number]{width:56px;padding:3px 6px}
+td.pex .pexrow input[type=date]{width:auto;min-width:0;max-width:150px;padding:3px 6px}
+td.pex .pexrow input[type=number]{width:56px;min-width:0;padding:3px 6px}
 td.pex .pexnote{margin-top:6px} /* 사람 없는 칸 = 휴무 (눌러서 넣어요) */
 table.rota td.nogo,table.rota td.nogo .cellbtn{color:var(--bad);font-weight:600} /* 역할 부여에서 근무 불가로 고른 날 */
 table.rota td.nt{background:var(--okbg);line-height:1.5}
