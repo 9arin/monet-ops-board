@@ -430,7 +430,18 @@ table.whours td.bad{color:var(--bad)}
 table.whours td.ok{color:var(--ok)}
 table.rota td.cov{background:var(--warnbg)}
 table.rota td.gap,table.rota td.gap .cellbtn,table.rota td.offc .cellbtn,table.rota td.offc{color:var(--muted);font-weight:400}
-table.rota td.leave,table.rota td.leave .cellbtn{color:var(--accent);font-weight:600} /* 연차 */ /* 사람 없는 칸 = 휴무 (눌러서 넣어요) */
+table.rota td.leave,table.rota td.leave .cellbtn{color:var(--accent);font-weight:600} /* 연차 */
+/* 역할 부여: 메모 칸 (메모 · 야간 불가 · 신입 · 연차) */
+td.pex{min-width:240px;text-align:left}
+td.pex .pmemo{width:100%;box-sizing:border-box}
+td.pex .pexchk{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
+td.pex .pexchk label,td.pex .pexrow{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;justify-content:flex-start}
+td.pex input[type=checkbox]{width:auto;height:auto;margin:0;flex:none}
+td.pex .pexrow{margin-top:6px}
+td.pex .pexrow>span:first-child{min-width:86px;color:var(--muted)}
+td.pex .pexrow input[type=date]{width:auto;max-width:150px;padding:3px 6px}
+td.pex .pexrow input[type=number]{width:56px;padding:3px 6px}
+td.pex .pexnote{margin-top:6px} /* 사람 없는 칸 = 휴무 (눌러서 넣어요) */
 table.rota td.nogo,table.rota td.nogo .cellbtn{color:var(--bad);font-weight:600} /* 역할 부여에서 근무 불가로 고른 날 */
 table.rota td.nt{background:var(--okbg);line-height:1.5}
 table.rota tr.offrow td{color:var(--muted);line-height:1.5;vertical-align:top}
@@ -2555,8 +2566,12 @@ function staffHTML(){
     return `<tr data-id="${p.id}"><td style="min-width:200px;max-width:270px"><div class="jobtag small">${p.mgr?`<button type="button" class="pill noprint" data-mgrunflag="${p.id}" title="관리자에서 빼고 원래 조로 돌려놓기">관리자 ×</button> `:""}${personOf(p)?"":`<b>${esc(pname(p))}</b> · `}<button type="button" class="rolebtn" data-roleopen aria-expanded="${open}" title="역할 고르기 (A~E, 여러 개 가능)">${r.length?r.map(n=>`<span class="rchip" title="${esc((BRK_GROUPS.find(g=>g[0]===n)||[])[1]||"")}">${n}</span>`).join(""):`<span class="muted">${job?esc(job)+" (자동)":"역할 고르기"}</span>`} ▾</button></div>${open?roleBox(p):""}${p.kind==="대타"&&job&&!r.length?`<div class="small muted" style="margin-bottom:3px">들어가는 자리: ${esc(job)}</div>`:""}${profPick(p)}</td>
       <td style="min-width:190px"><div class="days" title="매주 쉬어야 하는 요일">${WK.map(i=>[DAYS[i],i]).map(([d,i])=>`<button data-must="${i}" aria-pressed="${mustDow(p).includes(i)}" aria-label="매주 ${d}요일 필수 휴무">${d}</button>`).join("")}</div>
         <div class="row" style="gap:4px;margin-top:4px">${mustDates(p).map(d=>`<span class="chip mchip">${+d.slice(5,7)}/${+d.slice(8)}<button class="x" data-mrm="${d}" aria-label="빼기">×</button></span>`).join("")}<button class="linkbtn small noprint" data-mcal>${ui.mustOpen===p.id?"달력 닫기":"+ 날짜"}</button></div></td>
-      <td class="r num" style="color:${actDays(p)*personNet(p,pos)>MAX_H?"var(--bad)":actDays(p)<WORK_DAYS?"var(--warn)":"inherit"}">${actDays(p)}일 · ${+(actDays(p)*personNet(p,pos)).toFixed(1)}h${(k=>k?`<br><span class="small muted">야간 ${k}회</span>`:"")(nightCrews().total[p.id]||0)}</td>
-      <td style="min-width:180px"><input data-f="memo" value="${esc(p.memo||"")}" placeholder="메모"><label class="small" style="display:flex;gap:4px;align-items:center;margin-top:4px"><input type="checkbox" data-nonight ${p.noNight?"checked":""}> 야간 불가</label><label class="small" style="display:flex;gap:4px;align-items:center;margin-top:4px"><input type="checkbox" data-rookie ${p.rookie?"checked":""}> 신입 (혼자 두지 않기)</label><label class="small" style="display:flex;gap:4px;align-items:center;margin-top:4px" title="이날부터 한 달마다 연차 1개">연차 생기는 날 <input type="date" data-f="leaveFrom" value="${esc(p.leaveFrom||"")}" style="max-width:150px"></label><label class="small" style="display:flex;gap:4px;align-items:center;margin-top:4px" title="근무표 밖에서 미리 당겨 쓴 연차">미리 쓴 연차 <input type="number" min="0" max="11" data-f="leaveUsed" value="${leavePre(p)||""}" placeholder="0" style="max-width:60px"></label>${p.leaveFrom?`<div class="small muted">연차 ${leaveDays(p).length+leavePre(p)}개 씀 · 오늘까지 ${leaveEarned(p,ymd(new Date()))}개 생김</div>`:""}</td>
+      <td class="r num" style="white-space:nowrap;color:${actDays(p)*personNet(p,pos)>MAX_H?"var(--bad)":actDays(p)<WORK_DAYS?"var(--warn)":"inherit"}">${actDays(p)}일 · ${+(actDays(p)*personNet(p,pos)).toFixed(1)}h${(k=>k?`<br><span class="small muted">야간 ${k}회</span>`:"")(nightCrews().total[p.id]||0)}</td>
+      <td class="pex"><input class="pmemo" data-f="memo" value="${esc(p.memo||"")}" placeholder="메모" aria-label="메모">
+        <div class="pexchk"><label><input type="checkbox" data-nonight ${p.noNight?"checked":""}> 야간 불가</label><label><input type="checkbox" data-rookie ${p.rookie?"checked":""}> 신입 (혼자 두지 않기)</label></div>
+        <div class="pexrow" title="이날부터 한 달마다 연차 1개"><span>연차 생기는 날</span><input type="date" data-f="leaveFrom" value="${esc(p.leaveFrom||"")}" aria-label="연차 생기는 날"></div>
+        <div class="pexrow" title="근무표 밖에서 미리 당겨 쓴 연차"><span>미리 쓴 연차</span><input type="number" min="0" max="11" data-f="leaveUsed" value="${leavePre(p)||""}" placeholder="0" aria-label="미리 쓴 연차"><span class="muted">개</span></div>
+        ${p.leaveFrom?`<div class="small muted pexnote">연차 ${leaveDays(p).length+leavePre(p)}개 씀 · 오늘까지 ${leaveEarned(p,ymd(new Date()))}개 생김</div>`:""}</td>
       <td><button class="x" data-del aria-label="이 자리 삭제">${ui.confirmDel===p.id?"삭제?":"×"}</button></td></tr>
       ${ui.mustOpen===p.id?`<tr class="mustrow noprint" data-mfor="${p.id}"><td colspan="5">${mustCal(p)}</td></tr>`:""}`;};
   const table=gp=>gp.length?`<div class="tbl-wrap"><table><thead><tr><th>역할 · 사람</th><th>쉬는 날 <span class="small">(매주 요일 · 날짜)</span></th><th class="r">주 근무</th><th>메모</th><th></th></tr></thead><tbody>
