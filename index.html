@@ -1032,8 +1032,13 @@ const DAY_TIME={"2026-12-01":"11:00~20:00","2026-12-02":"11:00~20:00","2026-12-0
 const SHIFT_DAYS={}; // 예: {"2026-12-04":[["full","풀근무","11:00~20:00",8],["mid","미들타임","12:30~19:30",6]]} — 12/4도 다시 역할 이름으로 골라요 (12월 1일 요청)
 // 12/6부터 보통 날은 일 이름 대신 근무 조를 골라요: 기본조(안 고르면) · 오픈조 · 야간조 · 휴무 (오후조는 없앴어요, 12월 6일 요청)
 const DAY_SHIFTS=[["base","기본조","11:00~20:00",8],["open","오픈조","10:30~19:30",8]], SHIFT_FROM="2026-12-06";
-const shiftList=dt=>SHIFT_DAYS[dt]||(dt>=SHIFT_FROM&&!ALL_HANDS.includes(dt)&&!DAY_TIME[dt]?DAY_SHIFTS:null);
-const shiftOf=(dt,pid)=>{ const S=shiftList(dt); if(!S) return null; const m=(ovrAll()[dt]||{})["-shift"]||{}; return S.find(s=>s[0]===m[pid])||S[0]; };
+// 12/26부터는 오픈조 · 기본조 대신 조(A~E)마다 정해진 시간 하나 (조별 업무 매뉴얼 시간표)
+const GROUP_TIME={A:"10:30~19:30",B:"10:30~19:30",C:"10:50~19:50",D:"10:55~19:55",E:"10:55~19:55"}, GROUP_FROM="2026-12-26", GROUP_SHIFTS=[["base","근무","11:00~20:00",8]];
+const grpTime=p=>GROUP_TIME[p&&rolesOf(p)[0]]||"11:00~20:00";
+const shiftList=dt=>SHIFT_DAYS[dt]||(dt>=SHIFT_FROM&&!ALL_HANDS.includes(dt)&&!DAY_TIME[dt]?(dt>=GROUP_FROM?GROUP_SHIFTS:DAY_SHIFTS):null);
+const shiftOf=(dt,pid)=>{ const S=shiftList(dt); if(!S) return null;
+  if(S===GROUP_SHIFTS){ const p=state.staff.find(q=>q.id===pid); return ["base","근무",grpTime(p),8]; }
+  const m=(ovrAll()[dt]||{})["-shift"]||{}; return S.find(s=>s[0]===m[pid])||S[0]; };
 const ALL_HANDS=["2026-12-01","2026-12-02","2026-12-04"]; // 12/1·2 OT·시뮬레이션, 12/4 VIP 데이 (12/3 프레스 데이는 이제 전원 근무 아님) · allHandsPlan: 역할 부여대로 자리 배치 // 프레스 데이·VIP 데이: 휴무 예외 · 알바 전원 필수 근무 (필수 휴무도 이날은 적용 안 함, 주 40시간 계산에서도 빼요) // 첫 주 (12/3~6): 앞의 이틀을 더해 주 5일이 되게 각자 하루씩 쉬어요
 const weekKey=date=>{ const d=new Date(date+"T00:00"); d.setDate(d.getDate()-((d.getDay()+6)%7)); return ymd(d); }; // 그 주 월요일
 const nightBase=()=>{ const nc=nightCfg(), ns=nightStats(); return `${nc.alba}x${ns.perWeek}:${ns.byDow.join(",")}`; };
@@ -2282,8 +2287,8 @@ function rotaHTML(pos,res,pr,actions){ // pr: 인쇄용 (버튼·편집 없이)
     if(shiftList(dt)&&pl.working){ const S=shiftList(dt), on=pl.working.has(p.id), s=on&&shiftOf(dt,p.id), lv=!s&&leaveOn(p,dt), lbl=s?s[1]:night?"야간조":lv?"연차":nogoOn(p,dt)?"불가":"휴무", tt=s?`<span class="ptm num">${s[2]}</span>`:lv?`<span class="ptm num">유급 8시간</span>`:"", nt2=night&&s?`<span class="ptm nightm">+ 야간</span>`:""; // 이날은 일 대신 근무 조 (오픈조 · 기본조 · 야간조)
       const cls2=s?"":night?"nt":lv?"offc leave":nogoOn(p,dt)?"offc nogo":"offc";
       if(pr) return `<td class="${cls2}">${lbl}${tt}${nt2}</td>`;
-      if(ui.editCell===key) return `<td class="editing"><select data-pshift="${key}" aria-label="${esc(pname(p))} ${+dt.slice(5,7)}/${+dt.slice(8)} 근무 조"><option value="-off" ${s||night||lv?"":"selected"}>${nogoOn(p,dt)?"불가 (쉬어요)":"휴무"}</option>${lv||leaveLeft(p,dt)>0?`<option value="-leave" ${lv?"selected":""}>연차 (남은 ${leaveLeft(p,dt)-(lv?1:0)}개)</option>`:""}${S.slice().sort((a,b)=>a[2].localeCompare(b[2])).map(x=>`<option value="${x[0]}" ${s&&s[0]===x[0]?"selected":""}>${x[1]} (${x[2]})</option>`).join("")}${noNightOn(p,dt)?"":`<option value="-night" ${night&&!s?"selected":""}>야간조 (${NIGHT_TIME})</option>`}</select><button type="button" class="linkbtn small" data-celldone>닫기</button></td>`;
-      return `<td class="${cls2}"><button class="cellbtn" data-cell="${key}" title="눌러서 오픈조 · 기본조 · 야간조 · 휴무 고르기">${lbl}</button>${tt}${nt2}</td>`; }
+      if(ui.editCell===key) return `<td class="editing"><select data-pshift="${key}" aria-label="${esc(pname(p))} ${+dt.slice(5,7)}/${+dt.slice(8)} 근무 조"><option value="-off" ${s||night||lv?"":"selected"}>${nogoOn(p,dt)?"불가 (쉬어요)":"휴무"}</option>${lv||leaveLeft(p,dt)>0?`<option value="-leave" ${lv?"selected":""}>연차 (남은 ${leaveLeft(p,dt)-(lv?1:0)}개)</option>`:""}${S.slice().sort((a,b)=>a[2].localeCompare(b[2])).map(x=>`<option value="${x[0]}" ${s&&s[0]===x[0]?"selected":""}>${x[1]} (${S===GROUP_SHIFTS?grpTime(p):x[2]})</option>`).join("")}${noNightOn(p,dt)?"":`<option value="-night" ${night&&!s?"selected":""}>야간조 (${NIGHT_TIME})</option>`}</select><button type="button" class="linkbtn small" data-celldone>닫기</button></td>`;
+      return `<td class="${cls2}"><button class="cellbtn" data-cell="${key}" title="눌러서 근무 · 야간조 · 휴무 고르기">${lbl}</button>${tt}${nt2}</td>`; }
     const tm=j&&pTimeSet(dt,j.x,p.id)?`<span class="ptm num">${esc(pTime(dt,j.x,p.id).replace(/,/g," · "))}</span>`:"";
     const mw=(j||night)&&nogoOn(p,dt)?`<span class="ptm mustw" title="역할 부여에서 근무 불가로 고른 날이에요">⚠ 근무 불가 날</span>`:"";
     const nt=night&&j?`<span class="ptm nightm">+ 야간</span>`:"", lvj=!j&&leaveOn(p,dt), lbl=j?esc(jobName(j.x.label)):night?"야간 근무":lvj?"연차":nogoOn(p,dt)?"불가":"휴무";
