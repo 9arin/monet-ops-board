@@ -104,6 +104,20 @@ textarea{resize:vertical;min-height:60px}
 /* tables */
 .tbl-wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:13px}
+.mk-stats{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.mk-stat{flex:1 1 150px}.mk-stat b{display:block;font-size:20px}
+.mk h4{margin:14px 0 6px;font-size:14px}
+.mk-bar{display:grid;grid-template-columns:minmax(90px,170px) 1fr auto;gap:8px;align-items:center;margin:4px 0;font-size:13px}
+.mk-bar .mk-bx{grid-column:2/4;margin-top:-4px}
+.mk-bl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-bt{background:var(--soft);border-radius:4px;height:14px;overflow:hidden}.mk-bt i{display:block;height:100%;background:var(--accent)}
+.mk-days{display:flex;align-items:flex-end;gap:2px;height:160px;margin:8px 0 2px}
+.mk-dcol{flex:1;position:relative;height:100%}.mk-dcol i{position:absolute;left:0;right:0;bottom:0;border-radius:2px 2px 0 0}
+.mk-rev{background:var(--soft);outline:1px solid var(--line)}.mk-ad{background:var(--accent);left:20%!important;right:20%!important}
+.mk-axis{display:flex;justify-content:space-between}
+.mk-legend{display:flex;gap:12px;flex-wrap:wrap}.mk-sw{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:middle;position:static!important}
+.mk-sel{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+
 th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:middle}
 th{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap;background:var(--soft)}
 td input,td select{border:1px solid transparent;background:transparent;border-radius:6px;padding:4px 6px;width:100%;min-width:60px}
@@ -1623,6 +1637,7 @@ function renderInner(){
   else if(ui.tab==="sched") v.innerHTML=schedHTML(), bindSched();
   else if(ui.tab==="docs"){ ui.tab="plan"; try{localStorage.setItem("mb-tab","plan")}catch(e){} return render(); } // 자료 탭은 없앴어요 (올린 파일은 DB에 그대로)
   else if(ui.tab==="manual") v.innerHTML=manHTML(), bindMan();
+  else if(ui.tab==="mkt") v.innerHTML=mktHTML(), bindMkt();
   else v.innerHTML=tasksHTML(), bindTasks();
   bindFolds();
   if(guest) v.querySelectorAll("#planEditBtn,#g-del,[data-gfdel]").forEach(e=>e.remove()); /* 손님: 내용·시안은 고칠 수 있고, 위치 이동·삭제는 안 돼요 */
@@ -1655,6 +1670,71 @@ function bind3d(){
     catch(e){ console.error(e); host.innerHTML=`<p class="small">3D 화면을 그리지 못했어요. 이 기기·브라우저가 3D(WebGL)를 지원하지 않을 수 있어요.</p>`; }
   }).catch(e=>{ console.error(e); host.innerHTML=`<p class="small">3D 화면을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.</p>`; });
 }
+
+/* ---------- 마케팅 (cfg-mkt 문서 하나: 판매 · 광고비 · 인플루언서 · 오디언스 통계. 숫자는 저장소가 아니라 DB에만 있어요) ---------- */
+const mktBudget=M=>+M.budget||0;
+const mWon=v=>v==null||v===""?"—":Math.round(+v).toLocaleString("ko-KR")+"원";
+const mMan=v=>v==null?"—":(Math.abs(v)>=1e8?(v/1e8).toFixed(2)+"억":Math.round(v/1e4).toLocaleString("ko-KR")+"만")+"원";
+const mNum=v=>v==null||v===""?"—":(+v).toLocaleString("ko-KR");
+function mktHTML(){
+  const M=state.settings.find(x=>x.id==="cfg-mkt");
+  if(!M) return `<div class="empty">마케팅 데이터가 아직 없어요.</div>`;
+  const daily=M.daily||[], costs=M.costs||[], run=M.runrate||[];
+  const rev=daily.reduce((a,r)=>a+(+r.revenue||0),0), ppl=daily.reduce((a,r)=>a+(+r.people||0),0);
+  const spent=costs.reduce((a,r)=>a+(+r.amount||0),0), ads=costs.filter(r=>r.group==="유료 광고").reduce((a,r)=>a+(+r.amount||0),0);
+  const dailyRun=run.filter(r=>r.status==="운영 중").reduce((a,r)=>a+(+r.daily||0),0);
+  const BUDGET=mktBudget(M), remain=BUDGET-spent, daysLeft=Math.round((new Date("2027-02-28")-new Date(M.asOf||Date.now()))/864e5);
+  const card=(t,v,s)=>`<div class="stat mk-stat"><span>${t}</span><b>${v}</b>${s?`<span>${s}</span>`:""}</div>`;
+  const groups={}; costs.forEach(r=>{ groups[r.group]=(groups[r.group]||0)+(+r.amount||0); });
+  const gmax=Math.max(1,...Object.values(groups));
+  const bars=Object.entries(groups).sort((a,b)=>b[1]-a[1]).map(([g,v])=>`<div class="mk-bar"><span class="mk-bl">${esc(g)}</span><span class="mk-bt"><i style="width:${(v/gmax*100).toFixed(1)}%"></i></span><b class="num">${mMan(v)}</b></div>`).join("");
+  const ch={}; costs.forEach(r=>{ const k=r.channel; ch[k]=ch[k]||{n:0,v:0,g:r.group}; ch[k].n++; ch[k].v+=+r.amount||0; });
+  const chRows=Object.entries(ch).sort((a,b)=>b[1].v-a[1].v).map(([k,x])=>`<tr><td>${esc(k)}</td><td class="muted">${esc(x.g)}</td><td class="r num">${x.n}</td><td class="r num">${mWon(x.v)}</td><td class="r num">${(x.v/spent*100).toFixed(1)}%</td></tr>`).join("");
+  const link=r=>r.link&&/^https:\/\//.test(r.link)?`<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link_type||"열기")}</a>`:`<span class="muted">${esc(r.link_type||"—")}</span>`;
+  const infl=costs.filter(r=>r.group!=="유료 광고").sort((a,b)=>String(a.date).localeCompare(b.date)).map(r=>`<tr><td class="num">${esc(r.date.slice(5))}</td><td>${esc(r.person||"—")}</td><td class="muted">${esc(r.vendor)}</td><td>${esc(r.channel)}</td><td class="r num">${mWon(r.amount)}</td><td>${link(r)}</td></tr>`).join("");
+  const plat=(M.platforms||[]).map(r=>`<tr><td>${esc(r.platform)}</td><td>${esc(r.status)}</td><td class="r num">${mWon(r.spend)}</td><td class="r num">${mNum(r.clicks)}</td><td class="r num">${r.cpc==null?"—":mNum(r.cpc)+"원"}</td><td class="r num">${r.daily_budget?mWon(r.daily_budget):"—"}</td><td class="small muted">${esc(r.note||"")}</td></tr>`).join("");
+  const adset=(M.adsets||[]).map(r=>`<tr><td>${esc(r.adset)}</td><td>${esc(r.status)}</td><td class="r num">${r.daily_budget?mWon(r.daily_budget):"—"}</td><td class="r num">${mWon(r.spend)}</td><td class="r num">${mNum(r.clicks)}</td><td class="r num">${r.cpc==null?"—":r.cpc+"원"}</td><td class="r num">${r.ctr==null?"—":r.ctr+"%"}</td></tr>`).join("");
+  const runRows=run.map(r=>`<tr><td>${esc(r.channel)}</td><td>${esc(r.status)}</td><td class="r num">${mWon(r.daily)}</td></tr>`).join("");
+  const camp=(M.campaigns||[]).map(r=>`<tr><td>${esc(r.campaign)}</td><td>${esc(r.platform)}</td><td class="muted">${esc(r.owner)}</td><td class="num">${esc(r.start)}</td><td class="r num">${mWon(r.spend)}</td><td class="r num">${mNum(r.impressions)}</td><td class="r num">${mNum(r.clicks)}</td><td class="r num">${mNum(r.engagement)}</td></tr>`).join("");
+  const br=M.breakdowns||[], pls=[...new Set(br.map(x=>x.platform))];
+  if(!pls.includes(ui.mkP)) ui.mkP=pls[0];
+  const dims=[...new Set(br.filter(x=>x.platform===ui.mkP).map(x=>x.dimension))];
+  if(!dims.includes(ui.mkD)) ui.mkD=dims.includes("성별")?"성별":dims[0];
+  const ord=ui.mkD==="시간대"||String(ui.mkD).startsWith("연령");
+  const bRows=br.filter(x=>x.platform===ui.mkP&&x.dimension===ui.mkD).sort((a,b)=>ord?String(a.segment).localeCompare(b.segment):(b.clicks-a.clicks));
+  const bmax=Math.max(1,...bRows.map(x=>+x.clicks||0));
+  const bHTML=bRows.map(x=>`<div class="mk-bar"><span class="mk-bl">${esc(x.segment)}</span><span class="mk-bt"><i style="width:${((+x.clicks||0)/bmax*100).toFixed(1)}%"></i></span><b class="num">${mNum(x.clicks)}</b><span class="small muted num mk-bx">${mWon(x.spend)} · ${x.ctr==null?"—":x.ctr+"%"}</span></div>`).join("");
+  const dmax=Math.max(1,...daily.map(r=>+r.revenue||0));
+  const dBars=daily.map(r=>{ const ad=(+r.meta_spend||0)+(+r.tiktok_spend||0)+(+r.kakao_spend||0); return `<div class="mk-dcol" title="${esc(r.date)} · 매출 ${mWon(r.revenue)} · 광고비 ${mWon(ad)} · 판매 ${mNum(r.people)}명"><i class="mk-rev" style="height:${((+r.revenue||0)/dmax*100).toFixed(1)}%"></i><i class="mk-ad" style="height:${(ad/dmax*100).toFixed(1)}%"></i></div>`; }).join("");
+  const dRows=daily.slice().reverse().slice(0,21).map(r=>`<tr><td class="num">${esc(r.date.slice(5))}</td><td class="r num">${mNum(r.people)}</td><td class="r num">${mWon(r.revenue)}</td><td class="r num">${mNum(r.nol_people)}</td><td class="r num">${mNum(r.naver_people)}</td><td class="r num">${mNum(r.kakao_people)}</td><td class="r num">${mWon((+r.meta_spend||0)+(+r.tiktok_spend||0)+(+r.kakao_spend||0))}</td></tr>`).join("");
+  const sel=(id,arr,v)=>`<select id="${id}">${arr.map(a=>`<option ${a===v?"selected":""}>${esc(a)}</option>`).join("")}</select>`;
+  return `<div class="mk">
+  <p class="small muted">기준 ${esc(M.asOf||"")} · 판매는 NOL · 네이버 예약 · 카카오 예약하기, 광고비는 각 광고 관리자, 인플루언서 · 블로거는 비용 정산 엑셀. 금액은 부가세 포함, 영상 촬영비는 마케팅비에서 뺐어요.</p>
+  <div class="stats mk-stats">${card("전체 마케팅비 · 10/23~",mMan(spent),`유료 광고 ${mMan(ads)}`)}${card("전체 티켓 매출 · 10/23~",mMan(rev),`판매 ${mNum(ppl)}명`)}${card("매출 대비 마케팅비",rev?(spent/rev*100).toFixed(1)+"%":"—","대목 기준 10~20%")}${card("판매 1명당 마케팅비",ppl?mWon(spent/ppl):"—","")}</div>
+  <div class="panel"><h3>마케팅 예산 ${mMan(BUDGET)}</h3>
+    <div class="stats mk-stats">${card("쓴 돈",mMan(spent),(BUDGET?spent/BUDGET*100:0).toFixed(1)+"%")}${card("남은 예산",mMan(remain),"")}${card("지금 하루 광고비",mMan(dailyRun),"켜진 광고 합계")}${card("이 속도면 버티는 기간",dailyRun?Math.floor(remain/dailyRun)+"일":"—",`2/28까지 ${daysLeft}일`)}</div>
+    ${bars}
+    <h4>항목별</h4><div class="tbl-wrap"><table><thead><tr><th>항목</th><th>구분</th><th class="r">건수</th><th class="r">금액</th><th class="r">비중</th></tr></thead><tbody>${chRows}</tbody></table></div>
+    <h4>지금 켜진 광고의 하루 예산</h4><div class="tbl-wrap"><table><thead><tr><th>광고</th><th>상태</th><th class="r">하루 예산</th></tr></thead><tbody>${runRows}</tbody></table></div>
+  </div>
+  <div class="panel"><h3>인플루언서 · 블로거 · SNS 채널</h3>
+    <div class="tbl-wrap"><table><thead><tr><th>날짜</th><th>누구 (계정)</th><th>업체 · 지급처</th><th>구분</th><th class="r">금액</th><th>링크</th></tr></thead><tbody>${infl}</tbody></table></div>
+    <p class="small muted">'이름 일치'는 계정 이름만 맞춘 것, '입력 중'은 게시물 링크를 정리하고 있는 항목이에요.</p></div>
+  <div class="panel"><h3>날짜별 티켓 매출과 광고비</h3>
+    <div class="mk-legend small"><span><i class="mk-sw mk-rev"></i>티켓 매출</span><span><i class="mk-sw mk-ad"></i>광고비 (메타 · 틱톡 · 카카오)</span></div>
+    <div class="mk-days">${dBars}</div><div class="mk-axis small muted"><span>${esc((daily[0]||{}).date||"")}</span><span>${esc((daily[daily.length-1]||{}).date||"")}</span></div>
+    <div class="tbl-wrap"><table><thead><tr><th>날짜</th><th class="r">판매</th><th class="r">매출</th><th class="r">NOL</th><th class="r">네이버</th><th class="r">카카오</th><th class="r">광고비</th></tr></thead><tbody>${dRows}</tbody></table></div></div>
+  <div class="panel"><h3>플랫폼별 성과</h3><div class="tbl-wrap"><table><thead><tr><th>플랫폼</th><th>상태</th><th class="r">광고비</th><th class="r">클릭</th><th class="r">클릭당</th><th class="r">하루 예산</th><th>메모</th></tr></thead><tbody>${plat}</tbody></table></div>
+    <h4>메타 광고 세트별 (12/20~)</h4><div class="tbl-wrap"><table><thead><tr><th>광고 세트</th><th>상태</th><th class="r">하루 예산</th><th class="r">광고비</th><th class="r">클릭</th><th class="r">클릭당</th><th class="r">클릭률</th></tr></thead><tbody>${adset}</tbody></table></div></div>
+  <div class="panel"><h3>누가 광고를 보고 눌렀나</h3><div class="mk-sel">${sel("mk-p",pls,ui.mkP)}${sel("mk-d",dims,ui.mkD)}<span class="small muted">막대 = 클릭 · 오른쪽 = 광고비 · 클릭률</span></div>${bHTML}</div>
+  <div class="panel"><h3>모든 캠페인 (인하우스 마케팅 포함)</h3><div class="tbl-wrap"><table><thead><tr><th>캠페인</th><th>플랫폼</th><th>집행</th><th>시작</th><th class="r">광고비</th><th class="r">노출</th><th class="r">링크 클릭</th><th class="r">참여</th></tr></thead><tbody>${camp}</tbody></table></div></div>
+  </div>`;
+}
+function bindMkt(){
+  const p=$("#mk-p"), d=$("#mk-d");
+  if(p) p.onchange=()=>{ ui.mkP=p.value; ui.mkD=null; render(); };
+  if(d) d.onchange=()=>{ ui.mkD=d.value; render(); };
+}
 function renderStats(){
   if(guest){ $("#stats").innerHTML=""; return; }
   const st=alba(), it=state.items, tk=state.tasks;
@@ -1672,7 +1752,7 @@ function renderStats(){
   ].join("");
 }
 function renderTabs(){
-  const tabs=[["plan","배치도",viewMarkers().length],["3d","3D",viewMarkers().filter(m=>m.type!=="note").length],["staff","인력",alba().length],["items","물품",state.items.length],["gfx","그래픽",state.graphics.length],["sched","일정",state.sched.length],["manual","운영",state.manual.length],["tasks","할 일",state.tasks.filter(t=>!t.done).length]];
+  const tabs=[["plan","배치도",viewMarkers().length],["3d","3D",viewMarkers().filter(m=>m.type!=="note").length],["staff","인력",alba().length],["items","물품",state.items.length],["gfx","그래픽",state.graphics.length],["sched","일정",state.sched.length],["manual","운영",state.manual.length],["tasks","할 일",state.tasks.filter(t=>!t.done).length],["mkt","마케팅",""]];
   $("#tabs").innerHTML=tabs.filter(t=>!guest||t[0]==="gfx").map(([k,n,c])=>`<button role="tab" data-tab="${k}" aria-selected="${ui.tab===k}">${n}<span class="cnt">${c}</span></button>`).join("");
   $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{ui.tab=b.dataset.tab;ui.sel=null;try{localStorage.setItem("mb-tab",ui.tab)}catch(e){};render();});
 }
