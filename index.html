@@ -1033,7 +1033,7 @@ const SHIFT_DAYS={}; // 예: {"2026-12-04":[["full","풀근무","11:00~20:00",8]
 // 12/6부터 보통 날은 일 이름 대신 근무 조를 골라요: 기본조(안 고르면) · 오픈조 · 야간조 · 휴무 (오후조는 없앴어요, 12월 6일 요청)
 const DAY_SHIFTS=[["base","기본조","11:00~20:00",8],["open","오픈조","10:30~19:30",8]], SHIFT_FROM="2026-12-06";
 // 12/26부터는 오픈조 · 기본조 대신 조(A~E)마다 정해진 시간 하나 (조별 업무 매뉴얼 시간표)
-const GROUP_TIME={A:"10:30~19:30",B:"10:30~19:30",C:"10:50~19:50",D:"10:55~19:55",E:"10:55~19:55"}, GROUP_FROM="2026-12-26", GROUP_SHIFTS=[["base","근무","11:00~20:00",8]];
+const GROUP_TIME={A:"10:30~19:30",B:"10:30~19:30",C:"10:50~19:50",D:"10:55~19:55",E:"10:55~19:55"}, GROUP_FROM="2026-12-23", GROUP_SHIFTS=[["base","근무","11:00~20:00",8]];
 const grpTime=p=>GROUP_TIME[p&&rolesOf(p)[0]]||"11:00~20:00";
 const shiftList=dt=>SHIFT_DAYS[dt]||(dt>=SHIFT_FROM&&!ALL_HANDS.includes(dt)&&!DAY_TIME[dt]?(dt>=GROUP_FROM?GROUP_SHIFTS:DAY_SHIFTS):null);
 const shiftOf=(dt,pid)=>{ const S=shiftList(dt); if(!S) return null;
