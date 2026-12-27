@@ -1012,8 +1012,8 @@ const absentOn=(p,dt)=>{ const c=state.settings.find(x=>x.id==="cfg-absent"); re
 // 지각: 근무표 시작보다 1분이라도 늦게 첫 출근을 찍으면 지각. 사유를 적으면 그 지각은 풀려서 횟수에서 빠져요 (cfg-late {days:{date:{personId:사유}}})
 const lateWhy=(pid,dt)=>{ const c=state.settings.find(x=>x.id==="cfg-late"); return (c&&c.days&&(c.days[dt]||{})[pid])||""; };
 function setLateWhy(dt,pid,why){ const c=state.settings.find(x=>x.id==="cfg-late")||{id:"cfg-late",days:{}}, days={...(c.days||{})}, o={...(days[dt]||{})}; if(why) o[pid]=why; else delete o[pid]; if(Object.keys(o).length) days[dt]=o; else delete days[dt]; save("settings",{...c,days}); }
-const LATE_EARLY_TO="2026-12-22"; // 12/22까지는 예정 시작 5분 전(예: 10:55)이 지각 기준
-const lateMin=(plan,L,dt)=>{ const st0=plan?toMin(String(plan).replace(/^야간 /,"")):null, st=st0!=null&&dt&&dt<=LATE_EARLY_TO?st0-5:st0, i=(L||[]).filter(l=>l.kind==="in").sort((a,b)=>new Date(a.at)-new Date(b.at))[0], f=i?toMin(hmOf(i.at)):null; if(i&&i.src==="admin"&&f!=null&&f<=st0) return 0; return st!=null&&f!=null&&f>st?f-st:0; }; // 관리자가 예정 시간(또는 더 일찍)으로 넣은 출근은 지각 아님
+const LATE_EARLY_TO="2026-12-22"; // 12/22까지 11:00 시작인 날만 10:55가 지각 기준 (10:30 · 야간 등은 예정 시간 그대로)
+const lateMin=(plan,L,dt)=>{ const st0=plan?toMin(String(plan).replace(/^야간 /,"")):null, st=st0===660&&dt&&dt<=LATE_EARLY_TO?655:st0, i=(L||[]).filter(l=>l.kind==="in").sort((a,b)=>new Date(a.at)-new Date(b.at))[0], f=i?toMin(hmOf(i.at)):null; if(i&&i.src==="admin"&&f!=null&&f<=st0) return 0; return st!=null&&f!=null&&f>st?f-st:0; }; // 관리자가 예정 시간(또는 더 일찍)으로 넣은 출근은 지각 아님
 function setAbsent(dt,pid,on){ const c=state.settings.find(x=>x.id==="cfg-absent")||{id:"cfg-absent",days:{}}, days={...(c.days||{})}, L=(days[dt]||[]).filter(i=>i!==pid); if(on) L.push(pid); if(L.length) days[dt]=L; else delete days[dt]; save("settings",{...c,days}); }
 const LEAVE_H=8; // 연차 하루 = 근무 8시간
 const leavePre=p=>Math.max(0,+(p&&p.leaveUsed)||0); // 근무표 밖에서 미리 당겨 쓴 연차 수 (역할 부여)
@@ -2923,7 +2923,7 @@ function attHTML(){
   const lo=weekKey(WORK_FROM), hi=weekKey(OPEN_TO);
   return `<div class="panel"><div class="rotabar"><h3>출퇴근 관리</h3><div class="wknav"><button class="btn small" data-awk="-7" ${wk<=lo?"disabled":""} aria-label="지난주">‹</button><b>${+dates[0].slice(5,7)}/${+dates[0].slice(8)} ~ ${+dates[6].slice(5,7)}/${+dates[6].slice(8)}</b><button class="btn small" data-awk="7" ${wk>=hi?"disabled":""} aria-label="다음주">›</button></div>
     <div class="row" style="gap:6px"><button class="btn small" id="attRe" type="button">${A.loading?"불러오는 중…":"새로고침"}</button><button class="btn small" id="attCsv" type="button">엑셀용 파일</button><button class="btn small" id="attOut" type="button">잠금</button></div></div>
-    <p class="small muted" style="margin:0 0 8px">칸 위: 근무표 예정 시간 · 아래: 실제 출근~퇴근. 예정보다 1분이라도 늦게 출근하면 '지각' (12/22까지는 예정 5분 전, 예: 10:55 넘으면). 이유가 있는 지각은 칸을 눌러 사유를 적으면 지각 횟수에서 빠져요. 칸을 누르면 기록을 수정하거나 추가할 수 있어요.</p>
+    <p class="small muted" style="margin:0 0 8px">칸 위: 근무표 예정 시간 · 아래: 실제 출근~퇴근. 예정보다 1분이라도 늦게 출근하면 '지각' (12/22까지 11:00 시작인 날은 10:55 넘으면). 이유가 있는 지각은 칸을 눌러 사유를 적으면 지각 횟수에서 빠져요. 칸을 누르면 기록을 수정하거나 추가할 수 있어요.</p>
     <div class="tbl-wrap"><table class="rota atttbl"><thead>${head}</thead><tbody>${rows}</tbody></table></div>${edit}${payHTML()}${pins}${kiosks}<div style="margin-top:12px">${link}</div></div>`;
 }
 function bindAtt(){
