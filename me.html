@@ -129,7 +129,7 @@ input.pin{letter-spacing:10px;font-size:22px;text-align:center}
       <label class="f" for="iPin">비밀번호 4자리</label>
       <input class="t pin num" id="iPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
       <p class="hint" style="text-align:left;margin:8px 2px 16px">출퇴근 태블릿에서 쓰는 비밀번호와 같습니다.</p>
-      <button class="btn" id="bLogin" type="submit">들어가기</button>
+      <button class="btn" id="bLogin" type="submit">로그인</button>
       <p class="msg" id="mLogin" role="alert"></p>
     </form>
     <div class="card" hidden>
@@ -157,7 +157,7 @@ input.pin{letter-spacing:10px;font-size:22px;text-align:center}
   <!-- 매니저 -->
   <section id="vAdmin" hidden>
     <div class="bar"><h1>구역 관리</h1>
-      <button class="icon" id="bAdminOut" type="button" aria-label="나가기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg></button></div>
+      <button class="icon" id="bAdminOut" type="button" aria-label="로그아웃"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg></button></div>
     <div class="card" id="brkCard"></div>
     <div class="card" id="aNotesCard"></div>
   </section>
@@ -250,9 +250,9 @@ function renderNotes(c,admin){ const zs=(admin?A.zones:me.zones)||[], zsel=admin
   c.innerHTML=`<div class="row"><h2 class="h2" style="flex:1">조별 기록</h2></div>
     <div style="margin-top:12px"><select class="t" id="${admin?"aZone":"zSel"}" aria-label="구역">${zs.map(z=>`<option value="${esc(z.id)}" ${z.id===zsel?"selected":""}>${z.letter?esc(z.letter)+" · ":""}${esc(z.label)}${z.floor?` (${esc(z.floor)})`:""}</option>`).join("")}</select></div>
     <div class="seg" role="tablist">${KINDS.map(([k,n])=>`<button type="button" data-k="${k}" aria-pressed="${k===ks}">${n}<i class="num">${L?cnt(k):""}</i></button>`).join("")}</div>
-    ${canWrite?`<div class="compose"><textarea class="t" id="${admin?"aBody":"nBody"}" maxlength="${admin?5000:2000}" placeholder="${esc(ph)}"></textarea><button class="btn" id="${admin?"aAdd":"nAdd"}" type="button">${ks==="manual"?"매뉴얼 추가":"남기기"}</button></div>`:""}
+    ${canWrite?`<div class="compose"><textarea class="t" id="${admin?"aBody":"nBody"}" maxlength="${admin?5000:2000}" placeholder="${esc(ph)}"></textarea><button class="btn" id="${admin?"aAdd":"nAdd"}" type="button">${ks==="manual"?"매뉴얼 추가":"등록"}</button></div>`:""}
     <div class="notes">${L==null?`<p class="none">${NET}</p>`:list.length?list.map(n=>`<div class="note" data-id="${n.id}"><p>${esc(n.body)}</p>
-      <div class="meta"><span>${esc(fmtAt(n.at))} · ${esc(n.name||"")}${n.edited?" · 고침":""}</span>${admin?`<button type="button" data-edit="${n.id}">고치기</button>`:""}${n.mine?`<button type="button" class="del" data-del="${n.id}">지우기</button>`:""}</div></div>`).join(""):`<p class="none">${empty}</p>`}</div>`;
+      <div class="meta"><span>${esc(fmtAt(n.at))} · ${esc(n.name||"")}${n.edited?" · 고침":""}</span>${admin?`<button type="button" data-edit="${n.id}">수정</button>`:""}${n.mine?`<button type="button" class="del" data-del="${n.id}">삭제</button>`:""}</div></div>`).join(""):`<p class="none">${empty}</p>`}</div>`;
   c.querySelector("select").onchange=e=>{ if(admin){ A.zone=e.target.value; adminNotes(); } else { zoneSel=e.target.value; loadNotes(); } };
   c.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{ if(admin) A.kind=b.dataset.k; else kindSel=b.dataset.k; renderNotes(c,admin); });
   const add=c.querySelector(admin?"#aAdd":"#nAdd");
@@ -261,11 +261,11 @@ function renderNotes(c,admin){ const zs=(admin?A.zones:me.zones)||[], zsel=admin
     add.disabled=false; if(!r.ok){ toast(r.error==="many"?"잠시 뒤 다시 남겨 주세요.":r.error==="auth"?"팀 비밀번호가 바뀌었습니다. 다시 들어와 주세요.":NET); return; }
     if(admin) A.notes=r.notes; else notes=r.notes; renderNotes(c,admin); toast("남겼습니다."); };
   c.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
-    if(b.dataset.sure!=="1"){ b.dataset.sure="1"; b.textContent="한 번 더 누르면 지워집니다"; setTimeout(()=>{ if(b.isConnected){ b.dataset.sure=""; b.textContent="지우기"; } },4000); return; }
+    if(b.dataset.sure!=="1"){ b.dataset.sure="1"; b.textContent="한 번 더 누르면 지워집니다"; setTimeout(()=>{ if(b.isConnected){ b.dataset.sure=""; b.textContent="삭제"; } },4000); return; }
     const id=+b.dataset.del, r=admin?await rpc(adb,"my_admin_del",{id}):await rpc(db,"my_note_del",{token:lsGet(TOK),id});
     if(!r.ok){ toast(NET); return; } if(admin) A.notes=r.notes; else notes=r.notes; renderNotes(c,admin); });
   c.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{ const box=b.closest(".note"), n=(A.notes||[]).find(x=>x.id===+b.dataset.edit); if(!n) return;
-    box.innerHTML=`<textarea class="t" maxlength="5000">${esc(n.body)}</textarea><div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn line sm" type="button" data-x>그만두기</button><button class="btn sm" type="button" data-s>저장</button></div>`;
+    box.innerHTML=`<textarea class="t" maxlength="5000">${esc(n.body)}</textarea><div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn line sm" type="button" data-x>취소</button><button class="btn sm" type="button" data-s>저장</button></div>`;
     box.querySelector("[data-x]").onclick=()=>renderNotes(c,true);
     box.querySelector("[data-s]").onclick=async()=>{ const body=box.querySelector("textarea").value.trim(); if(!body) return; const r=await rpc(adb,"my_admin_put",{id:n.id,zone:null,kind:null,body}); if(!r.ok){ toast(NET); return; } A.notes=r.notes; renderNotes(c,true); toast("고쳤습니다."); }; }); }
 
