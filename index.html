@@ -779,12 +779,12 @@ tr.rowsel td{background:var(--warnbg)}
   <section class="panel auth" id="login" hidden>
     <h2>비밀번호</h2>
     <p>운영매니저에게 받은 팀 비밀번호를 입력해 주세요. 이 기기에서는 다음부터 자동으로 들어와요.</p>
-    <form id="keyForm"><input type="password" id="keyInput" required placeholder="비밀번호" autocomplete="current-password"><button class="btn primary" type="submit">들어가기</button></form>
+    <form id="keyForm"><input type="password" id="keyInput" required placeholder="비밀번호" autocomplete="current-password"><button class="btn primary" type="submit">로그인</button></form>
     <p id="keyMsg" role="status"></p>
     <details>
       <summary class="linkbtn">관리자 이메일 로그인</summary>
       <p>등록된 이메일로 로그인 링크를 보내드려요.</p>
-      <form id="loginForm"><input type="email" id="loginEmail" required placeholder="이메일 주소" autocomplete="email"><button class="btn" type="submit">링크 받기</button></form>
+      <form id="loginForm"><input type="email" id="loginEmail" required placeholder="이메일 주소" autocomplete="email"><button class="btn" type="submit">링크 복사</button></form>
       <p id="loginMsg" role="status"></p>
     </details>
   </section>
@@ -1530,11 +1530,11 @@ async function openSecret(id){
   catch(e){ if(w) w.close(); toast("파일을 열지 못했어요."); }
 }
 function lockBar(){
-  if(unlocked()) return `<div class="lockbar noprint"><span>🔓 신분증·통장 열림</span><button class="btn small" id="relock" type="button">다시 잠그기</button></div>`;
+  if(unlocked()) return `<div class="lockbar noprint"><span>🔓 신분증·통장 열림</span><button class="btn small" id="relock" type="button">다시 잠금</button></div>`;
   if(!lockCfg()) return `<form class="lockbar noprint" id="lockForm"><span>🔒 신분증·통장 · 잠금 비밀번호 정하기 <b>(잊으면 복구 안 돼요)</b></span>
-    <span class="row"><input type="password" id="lockPw" placeholder="새 잠금 비밀번호" autocomplete="new-password" minlength="4" required><input type="password" id="lockPw2" placeholder="한 번 더" autocomplete="new-password" required><button class="btn primary" type="submit">정하고 열기</button></span></form>`;
+    <span class="row"><input type="password" id="lockPw" placeholder="새 잠금 비밀번호" autocomplete="new-password" minlength="4" required><input type="password" id="lockPw2" placeholder="한 번 더" autocomplete="new-password" required><button class="btn primary" type="submit">설정 후 열기</button></span></form>`;
   return `<form class="lockbar noprint" id="unlockForm"><span>🔒 신분증·통장</span>
-    <span class="row"><input type="password" id="unlockPw" placeholder="잠금 비밀번호" autocomplete="off" required><button class="btn primary" type="submit">잠금 풀기</button></span></form>`;
+    <span class="row"><input type="password" id="unlockPw" placeholder="잠금 비밀번호" autocomplete="off" required><button class="btn primary" type="submit">잠금 해제</button></span></form>`;
 }
 function bindLock(){
   const r=$("#relock"); if(r) r.onclick=()=>{setUnlocked(null);toast("잠갔어요");};
@@ -1779,7 +1779,7 @@ function zPop(g){ // 묶음을 누르면: 사진 · 이름 · 개수 목록
     <button class="x" data-zclose aria-label="닫기">×</button>
     <b>${esc(g.name)} <span class="small muted">물품 ${new Set(g.ms.map(m=>m.type)).size}가지 · 수량 합계 ${tot}개</span></b>
     <div class="zlist">${L.map(r=>{ const t=TYPES[r.m.type]||{}, nm=t.name||"", lb=r.m.label&&r.m.label!==nm?r.m.label:"";
-      return `<div class="zrowwrap"><button type="button" class="zrow" data-zsel="${r.m.id}">${pic(r.m)}<span class="zt"><b>${esc(nm||lb||"물품")}</b>${lb&&nm?`<span class="small muted">${esc(lb)}</span>`:""}</span><span class="num zq">${r.q}<span class="small muted">개</span></span></button><span class="zpm"><button type="button" data-zminus="${r.last.id}" aria-label="${esc(nm)} 하나 빼기" title="하나 빼기">−</button><button type="button" data-zplus="${r.last.id}" aria-label="${esc(nm)} 하나 더" title="하나 더">+</button></span></div>`; }).join("")||`<div class="small muted">아직 물품이 없어요.</div>`}</div>
+      return `<div class="zrowwrap"><button type="button" class="zrow" data-zsel="${r.m.id}">${pic(r.m)}<span class="zt"><b>${esc(nm||lb||"물품")}</b>${lb&&nm?`<span class="small muted">${esc(lb)}</span>`:""}</span><span class="num zq">${r.q}<span class="small muted">개</span></span></button><span class="zpm"><button type="button" data-zminus="${r.last.id}" aria-label="${esc(nm)} 하나 줄이기" title="하나 줄이기">−</button><button type="button" data-zplus="${r.last.id}" aria-label="${esc(nm)} 하나 더" title="하나 더">+</button></span></div>`; }).join("")||`<div class="small muted">아직 물품이 없어요.</div>`}</div>
     ${g.zone?`<select data-zput aria-label="${esc(g.name)}에 물품 넣기"><option value="">+ ${esc(g.name)}에 물품 넣기</option><optgroup label="물품 탭">${itemsToPlace().map(i=>`<option value="${esc(placeKey(i))}">${esc(i.name||"물품")}</option>`).join("")}</optgroup></select>`:""}
     <div class="small muted">${ui.planEdit?"도면의 점을 끌어서 옮길 수 있어요. 다 했으면 ×로 접어요.":"줄을 누르면 그 점의 정보가 열려요."}</div></div>`;
 }
@@ -1839,7 +1839,7 @@ function planHTML(){
   <div class="row noprint" style="justify-content:space-between;margin-bottom:12px">
     <div class="row"><div class="seg" role="group" aria-label="층 선택"><button data-floor="4F" aria-pressed="${ui.floor==="4F"}">4층</button><button data-floor="3F" aria-pressed="${ui.floor==="3F"}">3층</button></div>${ui.floor==="4F"?ver4Seg():""}</div>
     <div class="row"><label class="row small muted"><input type="checkbox" id="lblToggle" ${ui.labels?"checked":""}> 이름 표시</label>
-      <button class="btn ${ui.planEdit?"primary":""}" id="planEditBtn">${ui.planEdit?"편집 끝내기":"위치 편집"}</button></div>
+      <button class="btn ${ui.planEdit?"primary":""}" id="planEditBtn">${ui.planEdit?"편집 완료":"위치 편집"}</button></div>
   </div>
   ${ui.floor==="4F"&&ui.ver4!=="exh"?(()=>{ const n=ms.length, others=VER4.filter(v=>v[0]!==ui.ver4&&state.markers.some(m=>m.floor==="4F"&&mver(m)===v[0]));
     return `<div class="panel vernote noprint"><b>4층 ${verName(ui.ver4)} 버전</b> <span class="small muted">${n?`점 ${n}개 · 여기서 고친 건 이 버전에만 반영돼요. 근무자 배정·물품 수량 계산은 전시 버전 기준이에요.`:"아직 비어 있어요. 다른 버전을 복사해서 고치거나, '위치 편집'에서 새로 찍어 주세요."}</span>
@@ -1849,7 +1849,7 @@ function planHTML(){
       <div class="row small noprint"><span class="muted" style="margin-right:4px">보기</span>${chips}${layerChips}</div>${dayseg}
       <div class="plan-scroll"><div class="plan ${ui.planEdit?"editing":"locked"} ${ui.planEdit&&ui.addType?"adding":""} ${ui.labels?"":"nolabels"}" id="plan">
         <img src="${PLAN[ui.floor]}" alt="${ui.floor} 평면도">${zrects}${glines}${gbad}${marks}${zbadges}${sel&&!ui.planEdit&&sel.floor===ui.floor?mkPop(sel,whoAt(sel),cov):""}${gsel&&!sel&&!ui.planEdit&&!openG?gPop(gsel,gn[gsel.id],true):""}</div></div>
-      ${ui.planEdit?`<div class="row small noprint"><span class="muted" style="margin-right:4px">구역</span>${zonesAll().filter(z=>z.floor===ui.floor).map(z=>`<span class="chip mchip"><button type="button" class="linkbtn small" data-zren="${esc(z.id)}" title="이름 바꾸기">${esc(z.name)}</button><button type="button" class="x" data-zdel="${esc(z.id)}" aria-label="${esc(z.name)} 구역 지우기">×</button></span>`).join("")}<button type="button" class="chip add" data-zadd aria-pressed="${!!ui.zDraw}">+ 구역 그리기</button>${ui.zDraw?`<span class="muted">${ui.zDraw.x==null?"도면에서 구역의 한쪽 모서리를 누르세요.":"반대쪽 모서리를 누르세요."}</span>`:`<span class="muted">구역 안의 물품은 하나로 묶여 보여요</span>`}</div>
+      ${ui.planEdit?`<div class="row small noprint"><span class="muted" style="margin-right:4px">구역</span>${zonesAll().filter(z=>z.floor===ui.floor).map(z=>`<span class="chip mchip"><button type="button" class="linkbtn small" data-zren="${esc(z.id)}" title="이름 변경">${esc(z.name)}</button><button type="button" class="x" data-zdel="${esc(z.id)}" aria-label="${esc(z.name)} 구역 삭제">×</button></span>`).join("")}<button type="button" class="chip add" data-zadd aria-pressed="${!!ui.zDraw}">+ 구역 추가</button>${ui.zDraw?`<span class="muted">${ui.zDraw.x==null?"도면에서 구역의 한쪽 모서리를 누르세요.":"반대쪽 모서리를 누르세요."}</span>`:`<span class="muted">구역 안의 물품은 하나로 묶여 보여요</span>`}</div>
       ${itemChips?`<div class="row small noprint"><span class="muted" style="margin-right:4px">물품</span>${itemChips}</div>`:""}${ui.addType&&TYPES[ui.addType]?`<div class="small muted noprint">도면을 누르면 <b>${esc(TYPES[ui.addType].name)}</b>이(가) 추가돼요.</div>`:""}`:""}
       ${!loaded.markers?`<div class="small muted">배치 데이터를 불러오는 중…</div>`:(ms.length?"":`<div class="small muted noprint">이 층에는 아직 표시한 항목이 없어요. '위치 편집'을 누른 뒤 '추가'에서 종류를 고르고 도면을 눌러 보세요.</div>`)}
     </div>
@@ -2279,7 +2279,7 @@ function rotaHTML(pos,res,pr,actions){ // pr: 인쇄용 (버튼·편집 없이)
   const gName=k=>k==="~"?"조 없음":`<span class="gl">${k}</span>${esc((BRK_GROUPS.find(g=>g[0]===k)||[])[1]||"")}`;
   const GKEYS=[...BRK_GROUPS.map(g=>g[0]),"~"], byG={}; alba().forEach(p=>{ const k=grpOf(p); (byG[k]=byG[k]||[]).push(p); });
   const tUI=(dt,x,p)=>{ const S=segsOf(pTime(dt,x,p.id)).map(([a,b])=>[a,b].map(m=>`${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`));
-    return `<div class="ptime" data-ptime="${dt}|${x.id}|${p.id}"><span class="small muted">근무 시간</span>${S.map(([a,b],j)=>`<span class="seg1"><input type="time" step="1800" value="${a}" data-ta="${j}" aria-label="시작">~<input type="time" step="1800" value="${b}" data-tb="${j}" aria-label="끝">${S.length>1?`<button type="button" class="x" data-tdel="${j}" aria-label="이 시간 빼기">×</button>`:""}</span>`).join("")}<span class="small muted num">${fmtH(netH(pTime(dt,x,p.id)))}</span><button type="button" class="linkbtn small" data-tadd>+ 시간 나누기</button>${pTimeSet(dt,x,p.id)?`<button type="button" class="linkbtn small" data-treset>기본 시간으로</button>`:""}</div>`; };
+    return `<div class="ptime" data-ptime="${dt}|${x.id}|${p.id}"><span class="small muted">근무 시간</span>${S.map(([a,b],j)=>`<span class="seg1"><input type="time" step="1800" value="${a}" data-ta="${j}" aria-label="시작">~<input type="time" step="1800" value="${b}" data-tb="${j}" aria-label="끝">${S.length>1?`<button type="button" class="x" data-tdel="${j}" aria-label="이 시간 제외">×</button>`:""}</span>`).join("")}<span class="small muted num">${fmtH(netH(pTime(dt,x,p.id)))}</span><button type="button" class="linkbtn small" data-tadd>+ 시간 분할</button>${pTimeSet(dt,x,p.id)?`<button type="button" class="linkbtn small" data-treset>기본 시간으로</button>`:""}</div>`; };
   const nogoOn=(p,dt)=>!ALL_HANDS.includes(dt)&&mustOn(p,dt); // 전원 근무일엔 불가 없음
   const cellOf=(p,dt,i,grp)=>{ if(!open(dt)) return closed; const pl=plans[i]; if(pl.closed) return closed;
     if(pl.prep) return pl.prep.some(q=>q.id===p.id)?`<td class="nt">OT·시뮬</td>`:nogoOn(p,dt)?`<td class="offc nogo">불가</td>`:`<td class="offc">휴무</td>`;
@@ -2288,7 +2288,7 @@ function rotaHTML(pos,res,pr,actions){ // pr: 인쇄용 (버튼·편집 없이)
       const cls2=s?"":night?"nt":lv?"offc leave":nogoOn(p,dt)?"offc nogo":"offc";
       if(pr) return `<td class="${cls2}">${lbl}${tt}${nt2}</td>`;
       if(ui.editCell===key) return `<td class="editing"><select data-pshift="${key}" aria-label="${esc(pname(p))} ${+dt.slice(5,7)}/${+dt.slice(8)} 근무 조"><option value="-off" ${s||night||lv?"":"selected"}>${nogoOn(p,dt)?"불가 (쉬어요)":"휴무"}</option>${lv||leaveLeft(p,dt)>0?`<option value="-leave" ${lv?"selected":""}>연차 (남은 ${leaveLeft(p,dt)-(lv?1:0)}개)</option>`:""}${S.slice().sort((a,b)=>a[2].localeCompare(b[2])).map(x=>`<option value="${x[0]}" ${s&&s[0]===x[0]?"selected":""}>${x[1]} (${S===GROUP_SHIFTS?grpTime(p):x[2]})</option>`).join("")}${noNightOn(p,dt)?"":`<option value="-night" ${night&&!s?"selected":""}>야간조 (${NIGHT_TIME})</option>`}</select><button type="button" class="linkbtn small" data-celldone>닫기</button></td>`;
-      return `<td class="${cls2}"><button class="cellbtn" data-cell="${key}" title="눌러서 근무 · 야간조 · 휴무 고르기">${lbl}</button>${tt}${nt2}</td>`; }
+      return `<td class="${cls2}"><button class="cellbtn" data-cell="${key}" title="클릭해서 근무 · 야간조 · 휴무 선택">${lbl}</button>${tt}${nt2}</td>`; }
     const tm=j&&pTimeSet(dt,j.x,p.id)?`<span class="ptm num">${esc(pTime(dt,j.x,p.id).replace(/,/g," · "))}</span>`:"";
     const mw=(j||night)&&nogoOn(p,dt)?`<span class="ptm mustw" title="역할 부여에서 근무 불가로 고른 날이에요">⚠ 근무 불가 날</span>`:"";
     const nt=night&&j?`<span class="ptm nightm">+ 야간</span>`:"", lvj=!j&&leaveOn(p,dt), lbl=j?esc(jobName(j.x.label)):night?"야간 근무":lvj?"연차":nogoOn(p,dt)?"불가":"휴무";
@@ -2299,7 +2299,7 @@ function rotaHTML(pos,res,pr,actions){ // pr: 인쇄용 (버튼·편집 없이)
         return `<option value="${x.id}" ${me?"selected":""}>${nm}</option>`; };
       return `<td class="editing"><select data-pjob="${key}" aria-label="${esc(pname(p))} ${+dt.slice(5,7)}/${+dt.slice(8)} 맡을 일"><option value="-off" ${j||lvj?"":"selected"}>${nogoOn(p,dt)?"불가 (쉬어요)":"휴무"}</option>${lvj||leaveLeft(p,dt)>0?`<option value="-leave" ${lvj?"selected":""}>연차 (남은 ${leaveLeft(p,dt)-(lvj?1:0)}개)</option>`:""}${mine.map(opt).join("")}${noNightOn(p,dt)?"":`<option value="-night" ${night&&!j?"selected":""}>야간 근무</option>`}${other.length?`<optgroup label="다른 조 일">${other.map(opt).join("")}</optgroup>`:""}</select>${j?tUI(dt,j.x,p):""}<button type="button" class="linkbtn small" data-celldone>닫기</button></td>`; }
     const cls=!j?(night?"nt":nogoOn(p,dt)?"offc nogo":"offc"):j.c&&(j.c.kind==="swap"||j.c.kind==="auto")?"swp":"";
-    return `<td class="${cls}"><button class="cellbtn" data-cell="${key}" title="눌러서 맡을 일 고르기">${lbl}</button>${mw}${tm}${nt}</td>`; };
+    return `<td class="${cls}"><button class="cellbtn" data-cell="${key}" title="클릭해서 맡을 일 선택">${lbl}</button>${mw}${tm}${nt}</td>`; };
   const keyOf=p=>GKEYS.find(k=>(byG[k]||[]).includes(p));
   let body=GKEYS.filter(k=>byG[k]&&byG[k].some(p=>!p.mgr)).map(k=>{ const L=byG[k].filter(p=>!p.mgr).sort(ko), mine=pos.filter(x=>brkGroupOf(x)===(k==="~"?"":k));
     const emptyRow=mine.length?`<tr class="plusrow"><td class="rl"><span class="small muted">↳ 사람 없는 일</span></td>${dates.map((dt,i)=>{ if(!open(dt)||plans[i].closed||plans[i].prep) return open(dt)?`<td></td>`:closed;
@@ -2390,13 +2390,13 @@ function nightHTML(){
   const list=false&&nc.dates.map(ds=>{ const c=crews[ds]||[], short=c.length<+nc.alba, man=Array.isArray((nc.crew||{})[ds]);
     const opts=nightOptions(ds,c,wkLoad,pos).map(o=>`<option value="${o.p.id}" ${o.ok?"":"class=\"dim\""}>${o.ok?"":"⚠ "}${esc(pname(o.p))} · ${o.label}</option>`).join("");
     return `<tr data-nd="${ds}"><td class="num">${+ds.slice(5,7)}/${+ds.slice(8)} (${DAYS[dowOf(ds)]})</td>
-      <td><div class="row" style="gap:4px">${mgr?`<span class="chip nchip"><b>${esc(pname(mgr)||"매니저")}</b></span>`:""}${c.map(p=>`<span class="chip nchip">${esc(pname(p))}<button class="x" data-ncut="${p.id}" aria-label="빼기">×</button></span>`).join("")}
+      <td><div class="row" style="gap:4px">${mgr?`<span class="chip nchip"><b>${esc(pname(mgr)||"매니저")}</b></span>`:""}${c.map(p=>`<span class="chip nchip">${esc(pname(p))}<button class="x" data-ncut="${p.id}" aria-label="제외">×</button></span>`).join("")}
         <select class="nadd" data-nadd><option value="">+ 사람</option>${opts}</select>${man?`<button class="linkbtn small" data-nauto>자동으로</button>`:""}
-        ${short?`<b style="color:var(--bad)">${+nc.alba-c.length}명 모자람</b>`:""}</div></td><td><button class="x" data-calrm="${ds}" aria-label="날짜 빼기">×</button></td></tr>`; }).join("");
+        ${short?`<b style="color:var(--bad)">${+nc.alba-c.length}명 모자람</b>`:""}</div></td><td><button class="x" data-calrm="${ds}" aria-label="날짜 제외">×</button></td></tr>`; }).join("");
   return `<div class="panel" style="margin-top:16px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">야간 ${NIGHT_TIME} <span class="small muted">알바 ${nc.alba}명 + 운영매니저</span></h3><span class="small muted">${nc.dates.length}일 선택</span></div>
     <div class="nightgrid"><div class="calbox noprint"><div class="row" style="justify-content:space-between"><button class="btn small" data-calnav="-1" ${mi<=0?"disabled":""}>‹</button><b>${y}년 ${m}월</b><button class="btn small" data-calnav="1" ${mi>=months.length-1?"disabled":""}>›</button></div>
       <div class="calgrid">${WK.map(i=>`<span class="calh ${isWE(i)?"we":""}">${DAYS[i]}</span>`).join("")}${cells.join("")}</div></div>
-      <div style="min-width:0">${nc.dates.length?`<div class="row" style="gap:6px">${nc.dates.map(ds=>`<span class="chip mchip">${+ds.slice(5,7)}/${+ds.slice(8)} (${DAYS[dowOf(ds)]})<button class="x" data-calrm="${ds}" aria-label="날짜 빼기">×</button></span>`).join("")}</div>`:`<p class="small muted" style="margin:0">달력에서 날짜를 누르면 야간 날짜가 추가돼요.</p>`}</div></div></div>`;
+      <div style="min-width:0">${nc.dates.length?`<div class="row" style="gap:6px">${nc.dates.map(ds=>`<span class="chip mchip">${+ds.slice(5,7)}/${+ds.slice(8)} (${DAYS[dowOf(ds)]})<button class="x" data-calrm="${ds}" aria-label="날짜 제외">×</button></span>`).join("")}</div>`:`<p class="small muted" style="margin:0">달력에서 날짜를 누르면 야간 날짜가 추가돼요.</p>`}</div></div></div>`;
 }
 function bindRota(){
   const putClosed=ds=>save("settings",{id:"cfg-closed",dates:[...new Set(ds)].sort()});
@@ -2556,7 +2556,7 @@ function staffHTML(){
       </tbody></table></div>`:"";
     const more=`<details class="more noprint"><summary class="btn small">더보기</summary><div class="morebox">
         <div class="row" style="gap:6px"><select id="rotaAddFloor" aria-label="추가할 층" style="font-size:12px"><option value="fl4">4층</option><option value="fl3">3층</option></select><button class="btn small" id="rotaAddPerson" type="button">+ 인원 추가</button></div>
-        <button class="btn small" id="slotEditBtn" type="button">${ui.slotEdit?"자리 시간 닫기":"자리 시간 바꾸기"}</button>
+        <button class="btn small" id="slotEditBtn" type="button">${ui.slotEdit?"자리 시간 닫기":"자리 시간 변경"}</button>
         ${closedBarHTML()}</div></details>`;
     return `<div class="panel">${rotaHTML(pos,res,false,`<button class="btn small primary" id="rotaPrint" type="button" title="보고 있는 주를 A4 가로 한 장으로 인쇄하거나 PDF로 저장">인쇄</button><button class="btn small" id="rotaImg" type="button" title="보고 있는 주를 이미지(PNG)로 저장">이미지 저장</button>${more}`)}${slotEdit}</div>
       ${fold("rota-map","요일별 배치도","자리마다 누가 서는지 도면에서",staffMap(res,extra))}
@@ -2570,14 +2570,14 @@ function staffHTML(){
       <div class="row" style="justify-content:space-between;margin-top:6px"><button type="button" class="linkbtn small" data-roleclear>모두 해제</button><button type="button" class="btn small" data-roleopen>닫기</button></div></div>`; };
   const people=state.people.slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ko"));
   const profPick=p=>{ const h=personOf(p);
-    return `<div class="pfpick">${avatar(h)}<select data-prof aria-label="${esc(pname(p))} 사람 고르기"><option value="">${h?"— 비우기 —":"사람 고르기"}</option>
+    return `<div class="pfpick">${avatar(h)}<select data-prof aria-label="${esc(pname(p))} 사람 고르기"><option value="">${h?"— 비우기 —":"사람 선택"}</option>
       ${people.map(x=>{ const o=assignedTo(x), mine=o&&o.id===p.id; return `<option value="${x.id}" ${mine?"selected":""} ${o&&!mine?"disabled":""}>${esc(x.name||"(이름 없음)")}${o&&!mine?` · ${esc(jobOf(o)||"배정됨")}`:""}</option>`; }).join("")}
       <option value="__new">+ 새 사람 등록</option></select></div>
 `; };
   const row=p=>{const job=jobOf(p), r=rolesOf(p), open=ui.roleOpen===p.id, cell=L.per[p.id]||{days:0,nights:0};
-    return `<tr data-id="${p.id}"><td style="min-width:200px;max-width:270px"><div class="jobtag small">${p.mgr?`<button type="button" class="pill noprint" data-mgrunflag="${p.id}" title="관리자에서 빼고 원래 조로 돌려놓기">관리자 ×</button> `:""}${personOf(p)?"":`<b>${esc(pname(p))}</b> · `}<button type="button" class="rolebtn" data-roleopen aria-expanded="${open}" title="역할 고르기 (A~E, 여러 개 가능)">${r.length?r.map(n=>`<span class="rchip" title="${esc((BRK_GROUPS.find(g=>g[0]===n)||[])[1]||"")}">${n}</span>`).join(""):`<span class="muted">${job?esc(job)+" (자동)":"역할 고르기"}</span>`} ▾</button></div>${open?roleBox(p):""}${p.kind==="대타"&&job&&!r.length?`<div class="small muted" style="margin-bottom:3px">들어가는 자리: ${esc(job)}</div>`:""}${profPick(p)}</td>
+    return `<tr data-id="${p.id}"><td style="min-width:200px;max-width:270px"><div class="jobtag small">${p.mgr?`<button type="button" class="pill noprint" data-mgrunflag="${p.id}" title="관리자에서 빼고 원래 조로 돌려놓기">관리자 ×</button> `:""}${personOf(p)?"":`<b>${esc(pname(p))}</b> · `}<button type="button" class="rolebtn" data-roleopen aria-expanded="${open}" title="역할 선택 (A~E, 여러 개 가능)">${r.length?r.map(n=>`<span class="rchip" title="${esc((BRK_GROUPS.find(g=>g[0]===n)||[])[1]||"")}">${n}</span>`).join(""):`<span class="muted">${job?esc(job)+" (자동)":"역할 선택"}</span>`} ▾</button></div>${open?roleBox(p):""}${p.kind==="대타"&&job&&!r.length?`<div class="small muted" style="margin-bottom:3px">들어가는 자리: ${esc(job)}</div>`:""}${profPick(p)}</td>
       <td style="min-width:190px"><div class="days" title="매주 쉬어야 하는 요일">${WK.map(i=>[DAYS[i],i]).map(([d,i])=>`<button data-must="${i}" aria-pressed="${mustDow(p).includes(i)}" aria-label="매주 ${d}요일 필수 휴무">${d}</button>`).join("")}</div>
-        <div class="row" style="gap:4px;margin-top:4px">${mustDates(p).map(d=>`<span class="chip mchip">${+d.slice(5,7)}/${+d.slice(8)}<button class="x" data-mrm="${d}" aria-label="빼기">×</button></span>`).join("")}<button class="linkbtn small noprint" data-mcal>${ui.mustOpen===p.id?"달력 닫기":"+ 날짜"}</button></div></td>
+        <div class="row" style="gap:4px;margin-top:4px">${mustDates(p).map(d=>`<span class="chip mchip">${+d.slice(5,7)}/${+d.slice(8)}<button class="x" data-mrm="${d}" aria-label="제외">×</button></span>`).join("")}<button class="linkbtn small noprint" data-mcal>${ui.mustOpen===p.id?"달력 닫기":"+ 날짜"}</button></div></td>
       <td class="r num" style="white-space:nowrap;color:${actDays(p)*personNet(p,pos)>MAX_H?"var(--bad)":actDays(p)<WORK_DAYS?"var(--warn)":"inherit"}">${actDays(p)}일 · ${+(actDays(p)*personNet(p,pos)).toFixed(1)}h${(k=>k?`<br><span class="small muted">야간 ${k}회</span>`:"")(nightCrews().total[p.id]||0)}</td>
       <td class="pex"><input class="pmemo" data-f="memo" value="${esc(p.memo||"")}" placeholder="메모" aria-label="메모">
         <div class="pexchk"><label><input type="checkbox" data-nonight ${p.noNight?"checked":""}> 야간 불가</label><label><input type="checkbox" data-rookie ${p.rookie?"checked":""}> 신입 (혼자 두지 않기)</label></div>
@@ -2596,7 +2596,7 @@ function staffHTML(){
     return `<div class="panel"><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">역할 부여</h3><span class="small muted">월급 모두 ${W(PAY_MONTHLY)}원 · 주 ${WORK_DAYS}일 ${MAX_H}시간</span></div>
     <p class="help small muted noprint" style="margin:6px 0 10px">역할을 누르면 고를 수 있어요(여러 개). 사람은 인원 명단에서 골라요.${free.length?` <b>자리 없는 사람 ${free.length}명</b>: ${free.map(h=>esc(h.name||"이름 없음")).join(", ")}`:""}</p>
     <div class="group-h"><h4>관리자 <span class="muted small">${mgrs().length+mgrWork().length}명</span></h4></div>
-    <div class="mgrlist">${mgrs().map(m=>`<div class="row mgrline">${avatar(personOf(m))}<input data-mgrname="${m.id}" value="${esc(m.name||"")}" placeholder="이름" aria-label="관리자 이름" style="max-width:180px"><button class="x" data-mgrdel="${m.id}" aria-label="관리자에서 빼기">${ui.confirmDel===m.id?"삭제?":"×"}</button><span class="small muted">매일 근무</span></div>`).join("")}
+    <div class="mgrlist">${mgrs().map(m=>`<div class="row mgrline">${avatar(personOf(m))}<input data-mgrname="${m.id}" value="${esc(m.name||"")}" placeholder="이름" aria-label="관리자 이름" style="max-width:180px"><button class="x" data-mgrdel="${m.id}" aria-label="관리자 해제">${ui.confirmDel===m.id?"삭제?":"×"}</button><span class="small muted">매일 근무</span></div>`).join("")}
       ${mgrWork().length?table(mgrWork()):""}
       <div class="row mgrline noprint"><select id="mgrAdd" aria-label="관리자 추가" style="max-width:260px"><option value="">+ 관리자 추가</option><option value="__new">새 이름으로 추가</option>${ppl.filter(p=>p.name&&!p.mgr).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ko")).map(p=>`<option value="${p.id}">${esc(p.name)} (근무표 그대로)</option>`).join("")}</select></div></div>
     ${byG}
@@ -2607,7 +2607,7 @@ function staffHTML(){
   /* --- 인원 명단 --- */
   const docSlot=(h,k,label)=>{ const has=!!h[k];
     if(!unlocked()) return `<div class="pdoc"><b>${label}</b><span class="small ${has?"":"muted"}">${has?"🔒 올려 둠":"없음"}</span></div>`;
-    return `<div class="pdoc"><b>${label}</b>${has?`<span class="row" style="flex-wrap:nowrap"><button class="linkbtn small" data-hview="${k}">보기</button><button class="x" data-hdel="${k}" aria-label="${label} 지우기">×</button></span>`:`<div class="drop pdrop" data-hdrop="${k}">끌어다 놓기 · 눌러서 고르기 · 붙여넣기</div>`}</div>`; };
+    return `<div class="pdoc"><b>${label}</b>${has?`<span class="row" style="flex-wrap:nowrap"><button class="linkbtn small" data-hview="${k}">보기</button><button class="x" data-hdel="${k}" aria-label="${label} 삭제">×</button></span>`:`<div class="drop pdrop" data-hdrop="${k}">끌어다 놓기 · 클릭해서 선택 · 붙여넣기</div>`}</div>`; };
   const pcard=h=>{ const a=assignedTo(h), open=ui.personOpen===h.id, g=a&&ALLG.find(x=>x.id===pgroup(a)), docs=h.docs||[];
     const where=a&&isMgr(a)?"관리자":a?`${g?g.name+" · ":""}${(rolesOf(a).length?rolesOf(a).join(", "):jobOf(a))||pname(a)}`:"";
     const head=`<button type="button" class="pc-head" data-popen aria-expanded="${open}">${avatar(h,"big")}<span class="pc-main"><b>${esc(h.name||"이름 없음")}</b><span class="small muted">${[h.gender,h.phone].filter(Boolean).map(esc).join(" · ")||"연락처 없음"}</span></span>
@@ -2615,11 +2615,11 @@ function staffHTML(){
     if(!open) return `<div class="pcard" data-pid="${h.id}">${head}</div>`;
     const v=k=>esc(h[k]||"");
     return `<div class="pcard open" data-pid="${h.id}">${head}<div class="pc-body">
-      <div class="pc-grid"><div class="drop pphoto" data-pphoto title="사진을 끌어다 놓거나, 눌러서 고르거나, 마우스를 올리고 붙여넣기(⌘V / Ctrl+V)">${h.photo?`<img src="${esc(h.photo)}" alt="${v("name")} 사진">`:`<span><b>프로필 사진</b><br><span class="small">끌어다 놓기<br>눌러서 고르기<br>붙여넣기</span></span>`}</div>
+      <div class="pc-grid"><div class="drop pphoto" data-pphoto title="사진을 끌어다 놓거나, 눌러서 고르거나, 마우스를 올리고 붙여넣기(⌘V / Ctrl+V)">${h.photo?`<img src="${esc(h.photo)}" alt="${v("name")} 사진">`:`<span><b>프로필 사진</b><br><span class="small">끌어다 놓기<br>클릭해서 선택<br>붙여넣기</span></span>`}</div>
         <div class="pc-fields">
           <label class="f">이름<input data-h="name" value="${v("name")}" placeholder="이름" autocomplete="off"></label>
           <label class="f">연락처<input data-h="phone" type="tel" inputmode="tel" value="${v("phone")}" placeholder="010-0000-0000" autocomplete="off"></label>
-          <label class="f">성별<select data-h="gender">${["","여","남"].map(x=>`<option value="${x}" ${(h.gender||"")===x?"selected":""}>${x||"고르기"}</option>`).join("")}</select></label>
+          <label class="f">성별<select data-h="gender">${["","여","남"].map(x=>`<option value="${x}" ${(h.gender||"")===x?"selected":""}>${x||"선택"}</option>`).join("")}</select></label>
           <label class="f">생년월일<input data-h="birth" type="date" value="${v("birth")}"></label>
           <label class="f">이메일<input data-h="email" type="email" value="${v("email")}" autocomplete="off"></label>
           <label class="f">은행 · 계좌<input data-h="account" value="${v("account")}" placeholder="예: 국민 000000-00-000000" autocomplete="off"></label>
@@ -2627,8 +2627,8 @@ function staffHTML(){
       <label class="f">경력<textarea data-h="career" rows="3" placeholder="예: 2025 OO미술관 전시 안내 6개월">${v("career")}</textarea></label>
       <label class="f">메모<textarea data-h="memo" rows="2" placeholder="예: 영어 가능, 주말 선호">${v("memo")}</textarea></label>
       <div class="pdocs">${docSlot(h,"idFile","신분증 사본")}${docSlot(h,"bankFile","통장 사본")}
-        <div class="pdoc wide"><b>기타 서류 <span class="small muted">이력서·보건증·계약서 등</span></b>${docs.map((d,i)=>`<span class="chip mchip">${unlocked()?`<button class="linkbtn small" data-hdoc="${i}">${esc(d.name||"서류")}</button><button class="x" data-hdocdel="${i}" aria-label="지우기">×</button>`:`🔒 ${esc(d.name||"서류")}`}</span>`).join(" ")}
-          ${unlocked()?`<div class="drop pdrop" data-hdocs>여러 개 끌어다 놓기 · 눌러서 고르기 · 붙여넣기</div>`:""}</div></div>
+        <div class="pdoc wide"><b>기타 서류 <span class="small muted">이력서·보건증·계약서 등</span></b>${docs.map((d,i)=>`<span class="chip mchip">${unlocked()?`<button class="linkbtn small" data-hdoc="${i}">${esc(d.name||"서류")}</button><button class="x" data-hdocdel="${i}" aria-label="삭제">×</button>`:`🔒 ${esc(d.name||"서류")}`}</span>`).join(" ")}
+          ${unlocked()?`<div class="drop pdrop" data-hdocs>여러 개 끌어다 놓기 · 클릭해서 선택 · 붙여넣기</div>`:""}</div></div>
       ${unlocked()?"":`<p class="help small muted" style="margin:6px 0 0">🔒 신분증·통장·서류는 위의 잠금을 풀어야 올리고 볼 수 있어요.</p>`}
       <div class="row" style="justify-content:space-between;margin-top:10px"><span class="small muted">${a?`자리: ${esc(where)} · 역할 부여에서 바꿔요`:"아직 자리 없음 · 역할 부여에서 이 사람을 고르면 들어가요"}</span><button type="button" class="btn small danger" data-pdel>${ui.confirmDel===h.id?"정말 삭제할까요?":"이 사람 삭제"}</button></div>
     </div></div>`; };
@@ -2673,7 +2673,7 @@ function brkInner(){ const D=BRK_UI.data, d=BRK_UI.day, today=bt_today();
       return `<tr class="rowsel"><td colspan="${isToday?6:5}"><div class="row"><b>${esc(p.name)}</b><select id="brkSel" style="width:auto;min-width:150px" aria-label="${esc(p.name)} 휴게 시간"><option value="">미정</option>${o.map(t=>`<option value="${bt_hm(t)}" ${t===cur?"selected":""}>${bt_hm(t)}~${bt_hm(t+60)}</option>`).join("")}</select>
         <label class="small" style="display:inline-flex;gap:6px;align-items:center;width:auto"><input type="checkbox" id="brkCov" style="width:auto" ${p.cover?"checked":""}> 휴게 동안 매니저가 대신 섬</label>
         <button type="button" class="btn small primary" id="brkSave">저장</button>${p.brkSet?`<button type="button" class="btn small" id="brkReset">자동 초안으로 (${esc(p.draft||"미정")})</button>`:""}<button type="button" class="btn small" id="brkX">닫기</button></div></td></tr>`; }
-    return `<tr><td class="num"><b>${esc(bt_mm(p.brk)!=null?p.brk:"미정")}</b>${p.brkSet?` <span class="pill s-mid">수정</span>`:""}</td><td><b>${esc(p.name)}</b>${p.rookie?` <span class="small muted">신입</span>`:""}</td><td>${esc(p.zone||"")} ${esc(zl)}</td><td class="small">${esc(p.shift||"")} <span class="num muted">${esc(p.time)}</span></td>${isToday?`<td>${brkState(p)}</td>`:""}<td class="small">${p.cover?"매니저 대신":""} <button type="button" class="btn small" data-bedit="${esc(p.pid)}">고치기</button></td></tr>`; };
+    return `<tr><td class="num"><b>${esc(bt_mm(p.brk)!=null?p.brk:"미정")}</b>${p.brkSet?` <span class="pill s-mid">수정</span>`:""}</td><td><b>${esc(p.name)}</b>${p.rookie?` <span class="small muted">신입</span>`:""}</td><td>${esc(p.zone||"")} ${esc(zl)}</td><td class="small">${esc(p.shift||"")} <span class="num muted">${esc(p.time)}</span></td>${isToday?`<td>${brkState(p)}</td>`:""}<td class="small">${p.cover?"매니저 대신":""} <button type="button" class="btn small" data-bedit="${esc(p.pid)}">수정</button></td></tr>`; };
   return nav+(W.length?`<div class="notice" style="margin-top:10px;background:var(--badbg);color:var(--bad)">${W.map(w=>`${bt_hm(w.a)}~${bt_hm(w.b)} ${esc(w.z)}조 자리 인원이 모자라요 (최소 ${w.min}명)`).join("<br>")}</div>`:"")+
     `<div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>휴게</th><th>이름</th><th>조</th><th>근무</th>${isToday?"<th>지금</th>":""}<th></th></tr></thead><tbody>${R.map(row).join("")||`<tr><td colspan="6" class="muted">근무자가 없어요.</td></tr>`}</tbody></table></div>
     <p class="small muted" style="margin:8px 0 0">근무표로 자동으로 짠 초안이에요(14:00부터 30분 간격, 조별 최소 인원 유지). 고친 시간은 알바 개인 화면에 바로 나와요. 근무표 반영 ${esc(new Date(D.day.at).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}))}</p>`; }
@@ -2699,9 +2699,9 @@ function znInner(){ const zs=ZN_UI.zones||[], L=ZN_UI.notes, k=ZN_UI.kind;
   return `<div class="row"><select id="znZone" style="width:auto;min-width:240px" aria-label="조">${zs.map(z=>`<option value="${esc(z.id)}" ${z.id===ZN_UI.zone?"selected":""}>${esc(z.letter||z.id)} · ${esc(z.label)}</option>`).join("")}</select>
       <div class="seg" role="tablist">${ZN_KINDS.map(([x,n])=>`<button type="button" data-znk="${x}" aria-pressed="${x===k}" aria-selected="${x===k}">${n} <span class="num muted">${L?cnt(x):""}</span></button>`).join("")}</div></div>
     <div style="margin-top:10px"><textarea id="znBody" maxlength="5000" style="width:100%" placeholder="${k==="manual"?"이 조에서 할 일, 순서, 주의할 점":"알바들에게 알릴 내용"}">${esc(ZN_UI.draft)}</textarea>
-      <div class="row" style="justify-content:flex-end;margin-top:6px"><button type="button" class="btn primary" id="znAdd">${k==="manual"?"매뉴얼 추가":"남기기"}</button></div></div>
-    <div style="margin-top:8px">${L==null?`<p class="muted small">불러오는 중…</p>`:list.length?list.map(n=>ZN_UI.editId===n.id?`<div class="panel" style="margin-top:8px"><textarea id="znEdit" maxlength="5000" style="width:100%">${esc(ZN_UI.editDraft)}</textarea><div class="row" style="justify-content:flex-end;margin-top:6px"><button type="button" class="btn" data-znx>그만두기</button><button type="button" class="btn primary" data-zns="${n.id}">저장</button></div></div>`
-      :`<div class="panel" style="margin-top:8px"><div style="white-space:pre-wrap">${esc(n.body)}</div><div class="row small muted" style="margin-top:6px;justify-content:space-between"><span>${esc(new Date(n.at).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}))} · ${esc(n.name||"")}${n.edited?" · 고침":""}</span><span class="row"><button type="button" class="btn small" data-zne="${n.id}">고치기</button><button type="button" class="btn small danger" data-znd="${n.id}">${ui.confirmDel==="zn"+n.id?"삭제?":"지우기"}</button></span></div></div>`).join(""):`<p class="muted small">아직 없어요.</p>`}</div>
+      <div class="row" style="justify-content:flex-end;margin-top:6px"><button type="button" class="btn primary" id="znAdd">${k==="manual"?"매뉴얼 추가":"저장"}</button></div></div>
+    <div style="margin-top:8px">${L==null?`<p class="muted small">불러오는 중…</p>`:list.length?list.map(n=>ZN_UI.editId===n.id?`<div class="panel" style="margin-top:8px"><textarea id="znEdit" maxlength="5000" style="width:100%">${esc(ZN_UI.editDraft)}</textarea><div class="row" style="justify-content:flex-end;margin-top:6px"><button type="button" class="btn" data-znx>취소</button><button type="button" class="btn primary" data-zns="${n.id}">저장</button></div></div>`
+      :`<div class="panel" style="margin-top:8px"><div style="white-space:pre-wrap">${esc(n.body)}</div><div class="row small muted" style="margin-top:6px;justify-content:space-between"><span>${esc(new Date(n.at).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}))} · ${esc(n.name||"")}${n.edited?" · 고침":""}</span><span class="row"><button type="button" class="btn small" data-zne="${n.id}">수정</button><button type="button" class="btn small danger" data-znd="${n.id}">${ui.confirmDel==="zn"+n.id?"삭제?":"삭제"}</button></span></div></div>`).join(""):`<p class="muted small">아직 없어요.</p>`}</div>
     <p class="small muted" style="margin:8px 0 0">알바는 개인 화면에서 매뉴얼을 보고, 안내 · 근무 기록을 남길 수 있어요.</p>`; }
 function znTabHTML(){ return `<div class="panel" id="znBox">${ZN_UI.zones?znInner():`<p class="muted small">불러오는 중…</p>`}</div>`; }
 async function znLoad(){ if(!ZN_UI.zones){ const r=await btCall("my_admin_day",{d:bt_today()}); if(r.error==="wait") return; ZN_UI.zones=r.ok?(r.zones||[]):[]; }
@@ -2852,7 +2852,7 @@ const insTip=o=>`국민연금 ${payW(o.np)} · 건강 ${payW(o.hi)} · 장기요
 const payTip=(S,B)=>`기본급 ${payW(S.payBase)} + 식대 ${payW(S.payMeal)}${S.payAbs?` − 결근 ${S.absent}일 ${payW(S.payAbs)}`:""} (${S.cal}/${B.dim}일)`;
 function payHTML(){
   const ms=payMonths(), cur=ymd(new Date()).slice(0,7), P=ui.pay||{}, mon=P.mon||(ms.includes(cur)?cur:ms[ms.length-1]);
-  const top=`<div class="row" style="gap:8px;justify-content:space-between"><h3 style="margin:0">급여 대장</h3><div class="row" style="gap:6px"><select id="payMon" aria-label="급여 대장 달">${ms.map(m=>`<option value="${m}" ${m===mon?"selected":""}>${+m.slice(0,4)}년 ${+m.slice(5)}월</option>`).join("")}</select><button class="btn small primary" id="payXlsx" type="button" ${P.data&&P.mon===mon?"":"disabled"}>엑셀로 받기</button></div></div>
+  const top=`<div class="row" style="gap:8px;justify-content:space-between"><h3 style="margin:0">급여 대장</h3><div class="row" style="gap:6px"><select id="payMon" aria-label="급여 대장 달">${ms.map(m=>`<option value="${m}" ${m===mon?"selected":""}>${+m.slice(0,4)}년 ${+m.slice(5)}월</option>`).join("")}</select><button class="btn small primary" id="payXlsx" type="button" ${P.data&&P.mon===mon?"":"disabled"}>엑셀 다운로드</button></div></div>
     <p class="small muted" style="margin:6px 0 8px">출퇴근 기록 그대로 ${+mon.slice(5)}월 1일~말일. 근무시간 = 퇴근 − 출근 − 휴게 (한 번에 4시간 30분 넘게 일하면 30분, 8시간 30분 넘으면 1시간). 연차는 유급 8시간으로 더해요. 엑셀에는 요약 · 날짜별 · 사람별 시트가 들어가요.</p>`;
   const box=b=>`<div class="panel" style="margin-top:12px">${top}${b}</div>`;
   if(P.err&&P.mon===mon) return box(`<p style="color:var(--bad)">${esc(P.err)}</p>`);
@@ -2900,19 +2900,19 @@ function attHTML(){
     const late=st!=null&&first!=null&&first>st+5, miss=plan&&!L.length&&dt<today, open=sp.open&&dt<today;
     const act=L.length?`<b class="num">${ins.length?hmOf(ins[0].at):"?"}~${outs.length?hmOf(outs[outs.length-1].at):""}</b>`:miss?`<b style="color:var(--bad)">기록 없음</b>`:`<span class="muted">-</span>`;
     const flags=[late?`<span class="attf bad">늦음</span>`:"",open?`<span class="attf warn">퇴근 없음</span>`:"",L.some(l=>l.src==="admin")?`<span class="attf">고침</span>`:""].join("");
-    return `<td class="attc ${ui.attEdit===key?"sel":""}"><button type="button" class="cellbtn" data-attc="${key}" title="눌러서 기록 보기 · 고치기"><span class="small muted num">${plan?esc(plan):"휴무"}</span><br>${act}${flags?`<br>${flags}`:""}</button></td>`; };
+    return `<td class="attc ${ui.attEdit===key?"sel":""}"><button type="button" class="cellbtn" data-attc="${key}" title="클릭해서 기록 보기 · 수정"><span class="small muted num">${plan?esc(plan):"휴무"}</span><br>${act}${flags?`<br>${flags}`:""}</button></td>`; };
   const rows=ppl.map(p=>`<tr><td class="rl"><b>${esc(pname(p))}</b>${grp(p)!=="~"?` <span class="small muted">${grp(p)}조</span>`:""}${pinOf(p.id)?"":`<br><span class="attf warn">비밀번호 없음</span>`}</td>${dates.map((dt,i)=>cell(p,dt,i)).join("")}<td class="r num">${total[p.id]?`${Math.floor(total[p.id]/60)}:${String(total[p.id]%60).padStart(2,"0")}`:"-"}</td></tr>`).join("");
   const head=`<tr><th class="rl">이름</th>${dates.map(dt=>`<th class="${dt===today?"today":""}">${DAYS[dowOf(dt)]}<br><span class="small num">${+dt.slice(5,7)}/${+dt.slice(8)}</span></th>`).join("")}<th class="r">머문 시간</th></tr>`;
   let edit=""; if(ui.attEdit){ const [pid,dt]=ui.attEdit.split("|"), p=ppl.find(q=>q.id===pid); if(p&&dates.includes(dt)){ const L=lg(pid,dt);
     edit=`<div class="panel attedit" style="margin-top:12px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(pname(p))} · ${+dt.slice(5,7)}/${+dt.slice(8)} (${DAYS[dowOf(dt)]})</h3><button type="button" class="linkbtn small" id="attEditX">닫기</button></div>
       <p class="small muted" style="margin:4px 0 8px">예정: ${esc(attPlanned(plans[dates.indexOf(dt)],p,dt)||"휴무")}</p>
-      ${L.map(l=>`<div class="row attrow" data-attrow="${l.id}" style="gap:6px;margin-bottom:6px"><select data-ak aria-label="종류"><option value="in" ${l.kind==="in"?"selected":""}>출근</option><option value="out" ${l.kind==="out"?"selected":""}>퇴근</option></select><input type="time" data-at value="${hmOf(l.at)}" aria-label="시각"><input data-an value="${esc(l.note||"")}" placeholder="메모 (고친 이유 등)" aria-label="메모" style="flex:1;min-width:120px"><span class="small muted">${l.src==="admin"?"관리자":"태블릿"}</span><button type="button" class="btn small" data-asave>저장</button><button type="button" class="x" data-adel aria-label="이 기록 지우기">×</button></div>`).join("")||`<p class="small muted">기록이 없어요.</p>`}
-      <div class="row" style="gap:6px;margin-top:8px"><select id="attNk" aria-label="새 기록 종류"><option value="in">출근</option><option value="out">퇴근</option></select><input type="time" id="attNt" aria-label="새 기록 시각"><input id="attNn" placeholder="메모" aria-label="새 기록 메모" style="flex:1;min-width:120px"><button type="button" class="btn small primary" id="attAdd">+ 기록 넣기</button></div></div>`; } }
-  const pins=`<details class="more" style="margin-top:12px"><summary class="btn small">개인 비밀번호 (숫자 4자리)</summary><p class="small muted" style="margin:8px 0 0">비밀번호가 없는 사람은 태블릿에서 이름을 누르면 본인이 직접 정해요. 잊어버렸으면 여기서 <b>지우기</b>를 누르고, 본인이 태블릿에서 다시 정하면 돼요.</p><div class="tbl-wrap" style="margin-top:8px"><table><tbody>${ppl.map(p=>`<tr data-apin="${p.id}"><td>${esc(pname(p))}</td><td>${pinOf(p.id)?`<span class="attf ok">있음</span>`:`<span class="attf warn">없음</span>`}</td><td><input inputmode="numeric" maxlength="4" pattern="\\d{4}" placeholder="새 4자리" aria-label="${esc(pname(p))} 새 비밀번호" style="width:90px" autocomplete="off"> <button type="button" class="btn small" data-pinsave>${pinOf(p.id)?"바꾸기":"정하기"}</button>${pinOf(p.id)?` <button type="button" class="linkbtn small" data-pindel>지우기</button>`:""}</td></tr>`).join("")}</tbody></table></div></details>`;
-  const kiosks=`<details class="more" style="margin-top:8px"><summary class="btn small">등록된 태블릿 ${(D.kiosks||[]).length}대</summary><div style="margin-top:8px">${(D.kiosks||[]).map(t=>`<div class="row" style="gap:8px;margin-bottom:4px"><b>${esc(t.label||"태블릿")}</b><span class="small muted">등록 ${esc(ymd(new Date(t.created_at)))}${t.last_seen?` · 마지막 사용 ${esc(ymd(new Date(t.last_seen)))} ${hmOf(t.last_seen)}`:""}</span><button type="button" class="linkbtn small" data-kdel="${esc(t.id)}">등록 풀기</button></div>`).join("")||`<p class="small muted">아직 없어요. 태블릿에서 위 주소를 열고 관리자 비밀번호로 등록해 주세요.</p>`}</div></details>`;
+      ${L.map(l=>`<div class="row attrow" data-attrow="${l.id}" style="gap:6px;margin-bottom:6px"><select data-ak aria-label="종류"><option value="in" ${l.kind==="in"?"selected":""}>출근</option><option value="out" ${l.kind==="out"?"selected":""}>퇴근</option></select><input type="time" data-at value="${hmOf(l.at)}" aria-label="시각"><input data-an value="${esc(l.note||"")}" placeholder="메모 (고친 이유 등)" aria-label="메모" style="flex:1;min-width:120px"><span class="small muted">${l.src==="admin"?"관리자":"태블릿"}</span><button type="button" class="btn small" data-asave>저장</button><button type="button" class="x" data-adel aria-label="이 기록 삭제">×</button></div>`).join("")||`<p class="small muted">기록이 없어요.</p>`}
+      <div class="row" style="gap:6px;margin-top:8px"><select id="attNk" aria-label="새 기록 종류"><option value="in">출근</option><option value="out">퇴근</option></select><input type="time" id="attNt" aria-label="새 기록 시각"><input id="attNn" placeholder="메모" aria-label="새 기록 메모" style="flex:1;min-width:120px"><button type="button" class="btn small primary" id="attAdd">+ 기록 추가</button></div></div>`; } }
+  const pins=`<details class="more" style="margin-top:12px"><summary class="btn small">개인 비밀번호 (숫자 4자리)</summary><p class="small muted" style="margin:8px 0 0">비밀번호가 없는 사람은 태블릿에서 이름을 누르면 본인이 직접 정해요. 잊어버렸으면 여기서 <b>삭제</b>를 누르고, 본인이 태블릿에서 다시 정하면 돼요.</p><div class="tbl-wrap" style="margin-top:8px"><table><tbody>${ppl.map(p=>`<tr data-apin="${p.id}"><td>${esc(pname(p))}</td><td>${pinOf(p.id)?`<span class="attf ok">있음</span>`:`<span class="attf warn">없음</span>`}</td><td><input inputmode="numeric" maxlength="4" pattern="\\d{4}" placeholder="새 4자리" aria-label="${esc(pname(p))} 새 비밀번호" style="width:90px" autocomplete="off"> <button type="button" class="btn small" data-pinsave>${pinOf(p.id)?"변경":"설정"}</button>${pinOf(p.id)?` <button type="button" class="linkbtn small" data-pindel>삭제</button>`:""}</td></tr>`).join("")}</tbody></table></div></details>`;
+  const kiosks=`<details class="more" style="margin-top:8px"><summary class="btn small">등록된 태블릿 ${(D.kiosks||[]).length}대</summary><div style="margin-top:8px">${(D.kiosks||[]).map(t=>`<div class="row" style="gap:8px;margin-bottom:4px"><b>${esc(t.label||"태블릿")}</b><span class="small muted">등록 ${esc(ymd(new Date(t.created_at)))}${t.last_seen?` · 마지막 사용 ${esc(ymd(new Date(t.last_seen)))} ${hmOf(t.last_seen)}`:""}</span><button type="button" class="linkbtn small" data-kdel="${esc(t.id)}">등록 해제</button></div>`).join("")||`<p class="small muted">아직 없어요. 태블릿에서 위 주소를 열고 관리자 비밀번호로 등록해 주세요.</p>`}</div></details>`;
   const lo=weekKey(WORK_FROM), hi=weekKey(OPEN_TO);
   return `<div class="panel"><div class="rotabar"><h3>출퇴근 관리</h3><div class="wknav"><button class="btn small" data-awk="-7" ${wk<=lo?"disabled":""} aria-label="지난주">‹</button><b>${+dates[0].slice(5,7)}/${+dates[0].slice(8)} ~ ${+dates[6].slice(5,7)}/${+dates[6].slice(8)}</b><button class="btn small" data-awk="7" ${wk>=hi?"disabled":""} aria-label="다음주">›</button></div>
-    <div class="row" style="gap:6px"><button class="btn small" id="attRe" type="button">${A.loading?"불러오는 중…":"새로고침"}</button><button class="btn small" id="attCsv" type="button">엑셀용 파일</button><button class="btn small" id="attOut" type="button">잠그기</button></div></div>
+    <div class="row" style="gap:6px"><button class="btn small" id="attRe" type="button">${A.loading?"불러오는 중…":"새로고침"}</button><button class="btn small" id="attCsv" type="button">엑셀용 파일</button><button class="btn small" id="attOut" type="button">잠금</button></div></div>
     <p class="small muted" style="margin:0 0 8px">칸 위: 근무표 예정 시간 · 아래: 실제 출근~퇴근. 예정보다 5분 넘게 늦으면 '늦음'. 칸을 누르면 기록을 고치거나 넣을 수 있어요.</p>
     <div class="tbl-wrap"><table class="rota atttbl"><thead>${head}</thead><tbody>${rows}</tbody></table></div>${edit}${payHTML()}${pins}${kiosks}<div style="margin-top:12px">${link}</div></div>`;
 }
@@ -3034,7 +3034,7 @@ function quotesHTML(sum){
     const subs=g.qs.map((q,k)=>{ const m=state.items.filter(i=>i.quote===q.id).length;
       return `<div class="qsub" data-q="${q.id}">
         <div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:6px"><b class="small">${g.qs.length>1?`견적 ${k+1}`:"견적서"}</b><button class="x" data-qdel aria-label="이 견적서 삭제">${ui.confirmDel===q.id?"삭제?":"×"}</button></div>
-        ${q.fileId?`<div class="small qfile" title="${esc(q.fileName||"")}">${esc(q.fileName||"견적서 파일")}</div><div class="row" style="gap:6px"><button class="btn small" data-qopen type="button">보기</button><button class="btn small" data-qdown type="button">내려받기</button></div>`:`<div class="small muted">파일 없음</div>`}
+        ${q.fileId?`<div class="small qfile" title="${esc(q.fileName||"")}">${esc(q.fileName||"견적서 파일")}</div><div class="row" style="gap:6px"><button class="btn small" data-qopen type="button">보기</button><button class="btn small" data-qdown type="button">다운로드</button></div>`:`<div class="small muted">파일 없음</div>`}
         <div class="small muted">${q.scan?esc(q.scan)+" · ":""}물품 ${m}개 · 합계 <span class="num">${won(sum(i=>i.quote===q.id))||0}</span>원</div>
         ${QF1.map(([k,nm])=>`<label class="qrow">${nm}<input data-qf="${k}" value="${esc(q[k]||"")}" ${k==="amount"?'inputmode="numeric"':""}></label>`).join("")}
       </div>`; }).join("");
@@ -3043,19 +3043,19 @@ function quotesHTML(sum){
       <div class="small muted">물품 ${n}개 · 합계 <span class="num">${won(sum(inG))||0}</span>원${nAll&&g.qs.length>1?` (업체 전체로 묶은 물품 ${nAll}개 포함)`:""}${g.qs.length>1?` · 견적 금액 합 <span class="num">${won(g.qs.reduce((t,q)=>t+numOf(q.amount),0))||0}</span>원`:""}</div>
       ${QF.map(([k,nm])=>`<label class="qrow">${nm}<input data-qgf="${k}" value="${esc(L[k]||"")}"></label>`).join("")}
       ${subs}
-      <div class="drop noprint qmore" data-qmore><b>+ 이 업체 견적서 더 넣기</b><br><span class="muted">끌어다 놓거나 눌러서</span></div>
-      <div class="row" style="justify-content:flex-end"><button class="btn small" data-qcolor title="라벨 색 바꾸기"><span class="dot" style="background:${qcolor(L)}"></span> 색</button></div>
+      <div class="drop noprint qmore" data-qmore><b>+ 이 업체 견적서 추가</b><br><span class="muted">끌어다 놓거나 눌러서</span></div>
+      <div class="row" style="justify-content:flex-end"><button class="btn small" data-qcolor title="라벨 색 변경"><span class="dot" style="background:${qcolor(L)}"></span> 색</button></div>
     </div>`;}).join("");
   return `<details class="panel qbox" id="quoteBox" ${ui.quotesOpen?"open":""}><summary><h3>견적서 <span class="num muted">${state.quotes.length}</span></h3><span class="small muted">업체·계좌·견적 파일</span></summary>
     <div class="drop noprint" id="quoteDrop"><b>견적서 파일을 여기로 끌어다 놓으세요</b><br><span class="small">PDF·사진 · 눌러서 고를 수도 있어요 · 회사명, 계좌, 금액, 연락처를 자동으로 읽어요 · 파일당 ${mb(MAX_FILE)}MB까지</span></div>
     ${cards?`<div class="qgrid">${cards}</div>`:""}
-    <p class="help small muted" style="margin:8px 0 0">자동으로 읽은 내용은 꼭 한 번 확인해 주세요. 틀린 칸은 눌러서 바로 고치면 돼요. 회사명이 같은 견적서는 한 업체 카드로 묶여요. 같은 업체의 견적서를 더 넣으려면 카드 아래 '+ 이 업체 견적서 더 넣기'에 올리세요. 물품 표의 업체 칸에서 그 업체(또는 견적서)를 고르면 묶여요.</p></details>`;
+    <p class="help small muted" style="margin:8px 0 0">자동으로 읽은 내용은 꼭 한 번 확인해 주세요. 틀린 칸은 눌러서 바로 고치면 돼요. 회사명이 같은 견적서는 한 업체 카드로 묶여요. 같은 업체의 견적서를 추가하려면 카드 아래 '+ 이 업체 견적서 추가'에 올리세요. 물품 표의 업체 칸에서 그 업체(또는 견적서)를 고르면 묶여요.</p></details>`;
 }
 function photosHTML(i){
   const ps=i.photos||[];
   return `<div class="iphotos"><b class="small">물품 사진</b> <span class="small muted">실물·현장 사진을 여러 장 올릴 수 있어요. 누르면 크게 보여요.</span>
     <div class="phgrid">${ps.map(p=>`<div class="ph" data-ph="${p.id}"><img src="${esc(p.thumb)}" alt="" data-phzoom><button class="x" data-phdel aria-label="사진 삭제">×</button>${i.image===p.thumb?`<span class="small pill s-done">대표 사진</span>`:`<button class="linkbtn small" data-phmain type="button">대표로</button>`}</div>`).join("")}
-      <div class="drop phadd" data-phadd><b>+ 사진 올리기</b><span class="small muted">끌어다 놓거나 눌러서</span></div></div></div>`;
+      <div class="drop phadd" data-phadd><b>+ 사진 업로드</b><span class="small muted">끌어다 놓거나 눌러서</span></div></div></div>`;
 }
 function candsHTML(i){
   let cs=(i.cands||[]).map((c,n)=>({...c,_n:n})); const pv=c=>Number(c.price)||0;
@@ -3064,7 +3064,7 @@ function candsHTML(i){
   const csort=(i.cands||[]).length>1?`<label class="small sortsel">후보 정렬 <select data-csort>${CSORT.map(([k,n])=>`<option value="${k}" ${ui.candSort===k?"selected":""}>${n}</option>`).join("")}</select></label>`:"";
   return `<div class="row idelrow"><button class="btn small danger" data-idel type="button">이 물품 삭제</button></div>${photosHTML(i)}${shopHTML(i)}<div class="drop" data-cdrop="${i.id}"><div class="row candadd"><input class="cand-in" data-cin placeholder="상품 링크를 붙여넣거나 끌어다 놓으세요"><input class="cand-in" data-cnote placeholder="메모 (선택)"><button class="btn primary" data-cadd type="button">후보 추가</button></div></div>
     ${csort}${cs.length?`<div class="cands">${cs.map(c=>`<div class="cand ${i.chosen===c.id?"chosen":""}" data-c="${c.id}">
-      <div class="drop cimg" data-cimg title="사진을 끌어다 놓거나 눌러서 고르기">${c.image?`<img src="${esc(c.image)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="cimg-hint">사진 바꾸기</span>`:`<div class="noimg small muted">${c.loading?"불러오는 중…":"사진 없음<br>끌어다 놓거나 눌러서 넣기"}</div>`}</div>
+      <div class="drop cimg" data-cimg title="사진을 끌어다 놓거나 클릭해서 선택">${c.image?`<img src="${esc(c.image)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="cimg-hint">사진 변경</span>`:`<div class="noimg small muted">${c.loading?"불러오는 중…":"사진 없음<br>끌어다 놓거나 클릭해서 추가"}</div>`}</div>
       ${c.title&&!blockedTitle(c.title)?`<div class="t">${esc(c.title)}</div>`:`<label class="qrow">이름<input data-ctitle value="" placeholder="${c.loading?"…":"상품 이름 직접 입력"}"></label>`}
       ${!c.loading&&isCoupang(c.url)&&(!c.image||!c.price)?`<p class="help small muted" style="margin:0">쿠팡은 자동으로 못 읽어요. 쿠팡 화면의 상품 사진을 위 칸으로 끌어다 놓고 가격을 적어 주세요. 위 '쇼핑몰에서 찾기'에서 같은 상품을 담으면 사진·가격이 같이 들어가요.</p>`:""}
       <div class="small muted">${esc(c.site||"")}</div>
@@ -3162,11 +3162,11 @@ function itemsHTML(){
       <div class="vhead"><b>${esc(g.name)}</b><span class="small muted">${g.rows.length}가지${g.nq?` · 견적서 ${g.nq}개`:""}</span><b class="num vsum">${g.sum?won(g.sum)+"원":"–"}</b></div>
       <table class="vlist"><thead><tr><th>품목</th><th class="r">수량</th><th class="r">단가</th><th class="r">금액</th><th>상태</th></tr></thead><tbody>
       ${g.rows.map(i=>{ const q=qtyOfItem(i,counts), pr=priceOf(i);
-        return `<tr data-vgo="${i.id}" title="눌러서 표에서 고치기"><td>${i.image?`<img class="vthumb" src="${esc(i.image)}" alt="" referrerpolicy="no-referrer">`:""}${esc(i.name||"")}</td><td class="r num">${q||"–"}</td><td class="r num">${pr?won(pr):"–"}</td><td class="r num">${amt(i)?won(amt(i)):"–"}</td><td><span class="pill ${scls(i.status)}">${esc(i.status||"필요")}</span></td></tr>`; }).join("")}
+        return `<tr data-vgo="${i.id}" title="클릭해서 표에서 수정"><td>${i.image?`<img class="vthumb" src="${esc(i.image)}" alt="" referrerpolicy="no-referrer">`:""}${esc(i.name||"")}</td><td class="r num">${q||"–"}</td><td class="r num">${pr?won(pr):"–"}</td><td class="r num">${amt(i)?won(amt(i)):"–"}</td><td><span class="pill ${scls(i.status)}">${esc(i.status||"필요")}</span></td></tr>`; }).join("")}
       </tbody></table></section>`).join("")}</div>`;
   const body = boxView&&rows.length? boxes : rows.length? `${selbar}<div class="tbl-wrap"><table class="itbl"><thead><tr><th class="noprint ck"><input type="checkbox" id="isel-all" aria-label="보이는 물품 모두 선택" ${allOn?"checked":""}></th><th>사진</th>${th("name","품목","fc")}${th("kind","구분","fc")}<th>버전</th>${th("qty","수량","r fc")}${th("price","단가(원)","r fc")}<th class="r fc">추가 비용(원)</th>${th("amt","금액(원)","r")}${th("status","상태","fc")}<th class="fc">메모</th><th class="acts noprint">도면 · 후보 · 삭제</th></tr></thead><tbody>
     ${rows.map(rowHTML).join("")}
-    </tbody></table></div>` : (all0.length?`<div class="empty">${iq&&!all.length?`'${esc(iq)}'에 맞는 물품이 없어요. <button class="linkbtn" type="button" data-iqclear>검색 지우기</button>`:kf?`'${kf}' 물품이 없어요.`:"이 조건에 맞는 물품이 없어요."}</div>`:loadingOrEmpty("items","아직 등록한 물품이 없어요. 아래에서 첫 품목을 추가해 보세요."));
+    </tbody></table></div>` : (all0.length?`<div class="empty">${iq&&!all.length?`'${esc(iq)}'에 맞는 물품이 없어요. <button class="linkbtn" type="button" data-iqclear>검색 초기화</button>`:kf?`'${kf}' 물품이 없어요.`:"이 조건에 맞는 물품이 없어요."}</div>`:loadingOrEmpty("items","아직 등록한 물품이 없어요. 아래에서 첫 품목을 추가해 보세요."));
   const kinds=`<div class="seg kindseg" role="group" aria-label="구분">${[["","전체"]].concat(kindsOf(base).map(k=>[k,k])).map(([k,n])=>`<button data-kf="${k}" aria-pressed="${(kf||"")===k}">${n} <span class="num">${k?base.filter(i=>i.kind===k).length:base.length}</span></button>`).join("")}</div>`;
   const linked=[...new Set(all.map(i=>i.link).filter(Boolean))];
   const pins=state.markers.filter(m=>inVer(m,ui.itemVer||"exh")&&m.floor===ui.floor&&linked.includes(m.type)).map(m=>({id:m.id,x:m.x,y:m.y,color:tcolor(m.type),dark:TYPES[m.type]&&TYPES[m.type].dark,
@@ -3178,14 +3178,14 @@ function itemsHTML(){
   return `<div class="panel">
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">물품</h3>
       <div class="isum">${kindsOf(base).filter(k=>!noCost(k)).map(k=>`<span class="isum-k"><span class="small muted">${esc(k)}</span><b class="num">${won(total(k))||0}<span class="small">원</span></b></span>`).join("")}<span class="isum-k isum-t"><span class="small">총 금액</span><b class="num">${won(base.reduce((s,i)=>s+amt(i),0))||0}<span class="small">원</span></b></span></div></div>
-    <div class="isearch noprint"><input type="search" id="iq" value="${esc(ui.iq||"")}" placeholder="물품 검색 (이름·업체·메모, 초성도 돼요)" aria-label="물품 검색" autocomplete="off">${iq?`<span class="small muted num">${all.length}개</span><button class="linkbtn small" type="button" data-iqclear>지우기</button>`:""}</div>
+    <div class="isearch noprint"><input type="search" id="iq" value="${esc(ui.iq||"")}" placeholder="물품 검색 (이름·업체·메모, 초성도 돼요)" aria-label="물품 검색" autocomplete="off">${iq?`<span class="small muted num">${all.length}개</span><button class="linkbtn small" type="button" data-iqclear>삭제</button>`:""}</div>
     ${kinds}<div class="ifilters noprint">${stagebar}<span class="row" style="gap:8px">${folderMode?`<div class="seg verseg" role="group" aria-label="보기 방식"><button type="button" data-vview="box" aria-pressed="${boxView}">업체별</button><button type="button" data-vview="table" aria-pressed="${!boxView}">표</button></div>`:""}${verbar}</span></div>${body}
     <p class="help small muted" style="margin:8px 0 0">금액 = 수량 × 단가 + 추가 비용. 수량이 비면 배치도에 찍은 개수로 계산해요. 제목 칸을 누르면 정렬돼요.</p>
     <form class="addform" id="addItem"><label class="f">품목<input id="ni-name" placeholder="예: 무전기 이어폰" required></label>
       <label class="f">구분<select id="ni-kind">${ITEM_KIND.map(k=>`<option ${kf===k?"selected":""}>${k}</option>`).join("")}</select></label>
       <label class="f" id="ni-maker-f" ${kf==="구매"||!kf?"hidden":""}>업체<input id="ni-maker" placeholder="예: NGD"></label>
       <label class="f">수량<input id="ni-qty" type="number" min="0"></label>
-      <label class="f">배치도<select id="ni-link"><option value="self" selected>배치도에 바로 넣기</option><option value="staff">알바생 수만큼 (인력)</option><option value="">배치도에 안 넣기</option></select></label>
+      <label class="f">배치도<select id="ni-link"><option value="self" selected>배치도에 바로 추가</option><option value="staff">알바생 수만큼 (인력)</option><option value="">배치도에 추가 안 함</option></select></label>
       <button class="btn primary" type="submit">추가</button></form></div>${quotesHTML(sum)}${fold("items-map","물품 위치","도면에서 보기",map)}`;
 }
 const curItem=id=>state.items.find(x=>x.id===id);
@@ -3238,14 +3238,14 @@ function shopHTML(i){
   const have=new Set((i.cands||[]).map(c=>c.url));
   const bar=`<div class="shopbar small"><div class="seg" role="group" aria-label="쇼핑몰">${[["","전체",all.length]].concat(Object.entries(SHOP_G).map(([k,n])=>[k,n,all.filter(x=>shopGroup(x)===k).length]).filter(z=>z[2])).map(([k,n,c])=>`<button type="button" data-ssrc="${k}" aria-pressed="${(S.src||"")===k}">${n} <span class="num">${c}</span></button>`).join("")}</div>
     <div class="seg" role="group" aria-label="정렬">${[["","관련도"],["low","낮은 가격"],["high","높은 가격"]].map(([k,n])=>`<button type="button" data-ssort="${k}" aria-pressed="${(S.sort||"")===k}">${n}</button>`).join("")}</div>
-    ${why("쇼핑 검색",nv)} ${cp.ok||cp.error==="no-key"?"":why("쿠팡",cp)} ${shopLinks(S.q)}<button class="btn small" data-sreset type="button">검색 결과 지우기</button></div>`;
-  const cards=list.length?`<div class="cands">${list.map(x=>`<div class="cand shopr" data-sk="${x.k}"><button class="x shopx" data-shide type="button" aria-label="이 결과 빼기" title="이 결과 빼기">×</button>
+    ${why("쇼핑 검색",nv)} ${cp.ok||cp.error==="no-key"?"":why("쿠팡",cp)} ${shopLinks(S.q)}<button class="btn small" data-sreset type="button">검색 결과 삭제</button></div>`;
+  const cards=list.length?`<div class="cands">${list.map(x=>`<div class="cand shopr" data-sk="${x.k}"><button class="x shopx" data-shide type="button" aria-label="이 결과 제외" title="이 결과 제외">×</button>
       ${x.image?`<img src="${esc(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<div class="noimg small muted">사진 없음</div>`}
       <div class="t" title="${esc(x.title)}">${esc(x.title)}</div>
       <div class="small muted"><span class="pill src">${SHOP_G[shopGroup(x)]}</span> ${esc(x.mall||"")}${x.rocket?" · 로켓배송":""}</div>
       <div class="pr"><b class="num">${x.price?won(x.price):"–"}</b>${x.price?"원":""}</div>
       <div class="row" style="justify-content:space-between"><span class="row"><a class="small" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">열기</a><button class="linkbtn small" data-ssim type="button">비슷한 가격</button></span>
-        ${have.has(x.url)?`<span class="small muted">담았어요</span>`:`<button class="btn primary small" data-sadd type="button">후보로 담기</button>`}</div></div>`).join("")}</div>`
+        ${have.has(x.url)?`<span class="small muted">담았어요</span>`:`<button class="btn primary small" data-sadd type="button">후보에 추가</button>`}</div></div>`).join("")}</div>`
     :`<p class="small muted" style="margin:8px 0 0">찾은 상품이 없어요. 이름을 조금 바꿔서 다시 찾아보세요.</p>`;
   const disc=(cp.items||[]).length||all.some(x=>x.src==="coupang")?`<p class="small muted" style="margin:6px 0 0">쿠팡 파트너스 활동을 통해 일정액의 수수료를 제공받을 수 있습니다.</p>`:"";
   return out+head+stat+bar+cards+disc+`</div>`;
@@ -3514,7 +3514,7 @@ function gfxHTML(){
     <label class="f">들어갈 내용<textarea id="g-content" placeholder="예: 전시 타이틀 + 모네 대표작 이미지">${esc(sel.content||"")}</textarea></label>
     <div class="row" style="flex-wrap:nowrap"><label class="f" style="flex:1">크기<input id="g-size" value="${esc(sel.size||"")}" placeholder="예: 3000×2400"></label>
       <label class="f" style="flex:1">상태<select id="g-status">${GSTATUS.map(s=>`<option ${sel.status===s?"selected":""}>${s}</option>`).join("")}</select></label></div>
-    <label class="f gimg-l">시안 파일 (PDF·이미지)<div class="drop gimg" id="g-img">${sel.image?`<img src="${esc(sel.image)}" alt="시안 미리보기">`:"PDF나 이미지를 끌어다 놓거나 눌러서 고르기"}</div></label>
+    <label class="f gimg-l">시안 파일 (PDF·이미지)<div class="drop gimg" id="g-img">${sel.image?`<img src="${esc(sel.image)}" alt="시안 미리보기">`:"PDF나 이미지를 끌어다 놓거나 클릭해서 선택"}</div></label>
     <span class="small muted">올릴 때마다 V1, V2…로 버전이 쌓여요. 파일당 ${mb(MAX_FILE)}MB까지 · 전체 저장 공간 ${mb(usedBytes())}/${mb(DB_BUDGET)}MB 사용</span>
     ${(sel.files||[]).length?`<div class="gfiles">${sel.files.slice().reverse().map(f=>`<div class="gfile"><b class="num">V${f.v}</b><span class="fname" title="${esc(f.name)}">${esc(f.name)}</span><span class="small muted">${fsize(f.size||0)} · ${esc(f.at||"")}</span><button class="btn small" data-gdl="${f.fileId}" type="button">다운로드</button>${ui.planEdit?`<button class="x" data-gfdel="${f.fileId}" aria-label="이 버전 삭제">×</button>`:""}</div>`).join("")}</div>`:""}
     <label class="f">메모<input id="g-note" value="${esc(sel.note||"")}" placeholder="업체, 확인할 점"></label>
@@ -3533,7 +3533,7 @@ function gfxHTML(){
     ${sum?`<div class="gsum">${sum}</div>`:""}
     <div class="gvis">${g.image?`<button class="gcard-img" type="button" data-gzoom="${g.id}" aria-label="입면도 크게 보기"><img src="${esc(g.image)}" alt="${esc(g.label||"")} 입면도"><span class="small">크게 보기</span></button>`:""}${gMini(g)}</div>
     ${g.note||g.content?`<details class="gmore" data-gmore="${g.id}" ${ui.gOpen.has(g.id)||ui.printingAll?"open":""}><summary>내용 보기</summary>${g.note?`<div class="gnote small">${esc(g.note)}</div>`:""}${gContent(g.content)}</details>`:""}
-    ${f?`<div class="row small" style="justify-content:space-between"><span class="muted">${esc(f.name)}</span><button class="btn small" type="button" data-gdl-row="${g.id}">V${f.v} 받기</button></div>`:""}
+    ${f?`<div class="row small" style="justify-content:space-between"><span class="muted">${esc(f.name)}</span><button class="btn small" type="button" data-gdl-row="${g.id}">V${f.v} 다운로드</button></div>`:""}
   </article>`; };
   const byFloor=["4F","3F"].map(fl=>{ const gs2=full.filter(g=>g.floor===fl); return gs2.length?`<h4 class="gfl">${fl==="4F"?"4층":"3층"} <span class="small muted">${gs2.length}개</span></h4><div class="gcards">${gs2.map(card).join("")}</div>`:""; }).join("");
   const bareT=bare.length?`<h4 class="gfl">내용이 아직 없는 자리 <span class="small muted">${bare.length}개</span></h4><div class="tbl-wrap"><table><thead><tr><th>번호</th><th>층</th><th>종류</th><th>위치</th><th>상태</th></tr></thead><tbody>
@@ -3541,7 +3541,7 @@ function gfxHTML(){
   const table=all.length?byFloor+bareT:`<div class="empty">아직 그래픽이 없어요. '위치 편집'을 누르고 도면에 선을 그어 보세요.</div>`;
   return `<div class="row noprint" style="justify-content:space-between;margin-bottom:12px">${floorSeg()}
     <div class="row"><label class="row small muted"><input type="checkbox" id="lblToggle" ${ui.labels?"checked":""}> 이름 표시</label>
-      <button class="btn ${ui.planEdit?"primary":""}" id="planEditBtn">${ui.planEdit?"편집 끝내기":"위치 편집"}</button></div></div>
+      <button class="btn ${ui.planEdit?"primary":""}" id="planEditBtn">${ui.planEdit?"편집 완료":"위치 편집"}</button></div></div>
   <div class="plan-grid"><div style="display:flex;flex-direction:column;gap:10px;min-width:0">
     <div class="row small noprint"><span class="muted" style="margin-right:4px">보기</span>${chips}</div>
     <div class="plan-scroll"><div class="plan ${ui.planEdit?"editing":"locked"} ${ui.planEdit&&ui.gAdd?"adding":""} ${ui.labels?"":"nolabels"}" id="gplan">
@@ -3728,9 +3728,9 @@ function manHTML(){
   const ds=state.manual.slice().sort((a,b)=>(a.order||0)-(b.order||0)||String(a.title).localeCompare(b.title));
   if(!ds.some(d=>d.id===ui.manDoc)) ui.manDoc=ds[0]?ds[0].id:null;
   const d=ds.find(x=>x.id===ui.manDoc);
-  const up=`<label class="btn small">새 문서 · 새 버전 올리기<input type="file" id="manUp" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>`;
-  const head=`<div class="man-head"><h3 style="margin:0">운영 문서</h3><div class="row">${up}${d&&d.fileId?`<button class="btn small" data-mdl>원본 받기 (.docx)</button>`:""}${d?`<button class="btn small" data-mprint>인쇄</button>`:""}</div></div>
-    ${ds.length>1?`<div class="seg" role="group" aria-label="문서 고르기" style="margin-top:10px;max-width:100%;overflow-x:auto">${ds.map(x=>`<button data-mdoc="${x.id}" aria-pressed="${x.id===ui.manDoc}">${esc(x.title||x.name)}</button>`).join("")}</div>`:""}`;
+  const up=`<label class="btn small">새 문서 · 새 버전 업로드<input type="file" id="manUp" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>`;
+  const head=`<div class="man-head"><h3 style="margin:0">운영 문서</h3><div class="row">${up}${d&&d.fileId?`<button class="btn small" data-mdl>원본 다운로드 (.docx)</button>`:""}${d?`<button class="btn small" data-mprint>인쇄</button>`:""}</div></div>
+    ${ds.length>1?`<div class="seg" role="group" aria-label="문서 선택" style="margin-top:10px;max-width:100%;overflow-x:auto">${ds.map(x=>`<button data-mdoc="${x.id}" aria-pressed="${x.id===ui.manDoc}">${esc(x.title||x.name)}</button>`).join("")}</div>`:""}`;
   if(!d) return `<div class="panel">${head}${loadingOrEmpty("manual","운영 시나리오나 교육 문서(.docx)를 올리면 여기서 바로 읽을 수 있어요.")}</div>`;
   const blocks=manCache[d.jsonId];
   if(!blocks){ manBlocks(d); return `<div class="panel">${head}<div class="empty">문서를 여는 중…</div></div>`; }
@@ -3864,12 +3864,12 @@ function schedEditHTML(M){
   const thead=`<thead><tr><th>업체</th><th>주간/야간</th><th>시작</th><th>끝</th><th>내용</th><th></th></tr></thead>`;
   const byS=(a,b)=>sStart(a).localeCompare(sStart(b));
   const groups=[["◆ 주요 일정 (마일스톤)",M.ms.slice().sort(byS)],...M.vendors.map(v=>[v,M.bars.filter(b=>b.vendor===v).sort(byS)]),["업체 없음",M.bars.filter(b=>!b.vendor).sort(byS)]].filter(g=>g[1].length);
-  return `<details class="panel sedit" style="margin-top:16px" ${ui.schedEdit?"open":""}><summary>일정 고치기 · 추가 <span class="small muted">${state.sched.length}개</span></summary>
+  return `<details class="panel sedit" style="margin-top:16px" ${ui.schedEdit?"open":""}><summary>일정 수정 · 추가 <span class="small muted">${state.sched.length}개</span></summary>
     ${groups.map(([n,L])=>`<div class="vgrp"><h4>${M.vendors.includes(n)?`<span class="vtag" ${vstyle(M,n)}>${esc(n)}</span>`:esc(n)} <span class="small muted">${L.length}</span></h4>
       ${M.vendors.includes(n)?`<label class="small muted">메모 <input data-vnote="${esc(n)}" value="${esc(M.notes[n]||"")}" placeholder="예: 3F만 작업" style="width:min(320px,100%)"></label>`:""}
       <div class="tbl-wrap"><table>${thead}<tbody>${L.map(row).join("")}</tbody></table></div></div>`).join("")}
     <datalist id="vendorList">${M.vendors.map(v=>`<option value="${esc(v)}">`).join("")}</datalist>
-    <h4 style="margin:18px 0 6px">새 일정 넣기</h4>
+    <h4 style="margin:18px 0 6px">새 일정 추가</h4>
     <form class="addform six" id="addSched"><label class="f">업체<input id="ns-vendor" list="vendorList" placeholder="예: 큐비크스" required></label>
       <label class="f">주간/야간<select id="ns-shift">${SHIFTS.map(s=>`<option>${s}</option>`).join("")}</select></label>
       <label class="f">시작<input type="date" id="ns-start" required></label><label class="f">끝<input type="date" id="ns-end"></label>
