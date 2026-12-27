@@ -1038,7 +1038,7 @@ const SHIFT_DAYS={}; // 예: {"2026-12-04":[["full","풀근무","11:00~20:00",8]
 const DAY_SHIFTS=[["base","기본조","11:00~20:00",8],["open","오픈조","10:30~19:30",8]], SHIFT_FROM="2026-12-06";
 // 12/26부터는 오픈조 · 기본조 대신 조(A~E)마다 정해진 시간 하나 (조별 업무 매뉴얼 시간표)
 const GROUP_TIME={A:"10:30~19:30",B:"10:30~19:30",C:"10:50~19:50",D:"10:55~19:55",E:"10:55~19:55"}, GROUP_FROM="2026-12-23", GROUP_SHIFTS=[["base","근무","11:00~20:00",8]];
-const grpTime=p=>GROUP_TIME[p&&rolesOf(p)[0]]||"11:00~20:00";
+const grpTime=p=>{ const m=p&&/^(\d{2}):(\d{2})$/.exec(p.workStart||""); if(m){ const e=(+m[1]+9)%24; return `${m[1]}:${m[2]}~${String(e).padStart(2,"0")}:${m[2]}`; } return GROUP_TIME[p&&rolesOf(p)[0]]||"11:00~20:00"; }; // 사람마다 출근 시간을 따로 정하면 (역할 부여 workStart) 그 시간부터 9시간
 const shiftList=dt=>SHIFT_DAYS[dt]||(dt>=SHIFT_FROM&&!ALL_HANDS.includes(dt)&&!DAY_TIME[dt]?(dt>=GROUP_FROM?GROUP_SHIFTS:DAY_SHIFTS):null);
 const shiftOf=(dt,pid)=>{ const S=shiftList(dt); if(!S) return null;
   if(S===GROUP_SHIFTS){ const p=state.staff.find(q=>q.id===pid); return ["base","근무",grpTime(p),8]; }
@@ -2585,6 +2585,7 @@ function staffHTML(){
       <td class="r num" style="white-space:nowrap;color:${actDays(p)*personNet(p,pos)>MAX_H?"var(--bad)":actDays(p)<WORK_DAYS?"var(--warn)":"inherit"}">${actDays(p)}일 · ${+(actDays(p)*personNet(p,pos)).toFixed(1)}h${(k=>k?`<br><span class="small muted">야간 ${k}회</span>`:"")(nightCrews().total[p.id]||0)}</td>
       <td class="pex"><input class="pmemo" data-f="memo" value="${esc(p.memo||"")}" placeholder="메모" aria-label="메모">
         <div class="pexchk"><label><input type="checkbox" data-nonight ${p.noNight?"checked":""}> 야간 불가</label><label><input type="checkbox" data-rookie ${p.rookie?"checked":""}> 신입 (혼자 두지 않기)</label></div>
+        <div class="pexrow" title="비워 두면 조 시간 (12/23부터). 정하면 그 시간부터 9시간 근무"><span>출근 시간</span><input type="time" data-f="workStart" value="${esc(p.workStart||"")}" aria-label="출근 시간 (비우면 조 시간)"></div>
         <div class="pexrow" title="이날부터 한 달마다 연차 1개"><span>연차 생기는 날</span><input type="date" data-f="leaveFrom" value="${esc(p.leaveFrom||"")}" aria-label="연차 생기는 날"></div>
         <div class="pexrow" title="근무표 밖에서 미리 당겨 쓴 연차"><span>미리 쓴 연차</span><input type="number" min="0" max="11" data-f="leaveUsed" value="${leavePre(p)||""}" placeholder="0" aria-label="미리 쓴 연차"><span class="muted">개</span></div>
         ${p.leaveFrom?`<div class="small muted pexnote">연차 ${leaveDays(p).length+leavePre(p)}개 씀 · 오늘까지 ${leaveEarned(p,ymd(new Date()))}개 생김</div>`:""}</td>
