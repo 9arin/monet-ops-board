@@ -1013,7 +1013,7 @@ const absentOn=(p,dt)=>{ const c=state.settings.find(x=>x.id==="cfg-absent"); re
 const lateWhy=(pid,dt)=>{ const c=state.settings.find(x=>x.id==="cfg-late"); return (c&&c.days&&(c.days[dt]||{})[pid])||""; };
 function setLateWhy(dt,pid,why){ const c=state.settings.find(x=>x.id==="cfg-late")||{id:"cfg-late",days:{}}, days={...(c.days||{})}, o={...(days[dt]||{})}; if(why) o[pid]=why; else delete o[pid]; if(Object.keys(o).length) days[dt]=o; else delete days[dt]; save("settings",{...c,days}); }
 const LATE_EARLY_TO="2026-12-22"; // 12/22까지는 예정 시작 5분 전(예: 10:55)이 지각 기준
-const lateMin=(plan,L,dt)=>{ const st0=plan?toMin(String(plan).replace(/^야간 /,"")):null, st=st0!=null&&dt&&dt<=LATE_EARLY_TO?st0-5:st0, i=(L||[]).filter(l=>l.kind==="in").sort((a,b)=>new Date(a.at)-new Date(b.at))[0], f=i?toMin(hmOf(i.at)):null; return st!=null&&f!=null&&f>st?f-st:0; };
+const lateMin=(plan,L,dt)=>{ const st0=plan?toMin(String(plan).replace(/^야간 /,"")):null, st=st0!=null&&dt&&dt<=LATE_EARLY_TO?st0-5:st0, i=(L||[]).filter(l=>l.kind==="in").sort((a,b)=>new Date(a.at)-new Date(b.at))[0], f=i?toMin(hmOf(i.at)):null; if(i&&i.src==="admin"&&f!=null&&f<=st0) return 0; return st!=null&&f!=null&&f>st?f-st:0; }; // 관리자가 예정 시간(또는 더 일찍)으로 넣은 출근은 지각 아님
 function setAbsent(dt,pid,on){ const c=state.settings.find(x=>x.id==="cfg-absent")||{id:"cfg-absent",days:{}}, days={...(c.days||{})}, L=(days[dt]||[]).filter(i=>i!==pid); if(on) L.push(pid); if(L.length) days[dt]=L; else delete days[dt]; save("settings",{...c,days}); }
 const LEAVE_H=8; // 연차 하루 = 근무 8시간
 const leavePre=p=>Math.max(0,+(p&&p.leaveUsed)||0); // 근무표 밖에서 미리 당겨 쓴 연차 수 (역할 부여)
