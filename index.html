@@ -434,6 +434,8 @@ table.rota td.leave,table.rota td.leave .cellbtn{color:var(--accent);font-weight
 table.paytbl td,table.paytbl th{white-space:nowrap}
 /* 역할 부여: 메모 칸 (메모 · 야간 불가 · 신입 · 연차) */
 td.pex{min-width:240px;text-align:left}
+.ptm.cnotem{color:var(--accent);font-weight:600}
+td.editing .cnote{display:block;width:100%;box-sizing:border-box;margin-top:4px;font-size:12px}
 td.pex .pmemo{width:100%;box-sizing:border-box}
 td.pex .pexchk{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
 td.pex .pexchk label,td.pex .pexrow{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;justify-content:flex-start}
@@ -2021,6 +2023,7 @@ const posTime=x=>(posCfg()[x.id]||{}).time||(x.slot&&x.slot.time)||"11:00~20:00"
 // 그날 그 자리 기본 시간, 그 칸에서 사람마다 바꾼 시간 (cfg-ovr days[날짜]["자리id@"] = {사람id: "11:00~15:30,16:00~20:00"})
 const cellTime=(dt,x)=>DAY_TIME[dt]||posTime(x);
 const pTime=(dt,x,pid)=>{ const m=(ovrAll()[dt]||{})[x.id+"@"]; return (m&&m[pid])||cellTime(dt,x); };
+const cNote=(dt,pid)=>{ const m=(ovrAll()[dt]||{})["-note"]; return (m&&m[pid])||""; }; // 근무표 칸 메모 (cfg-ovr days[날짜]["-note"][사람])
 const pTimeSet=(dt,x,pid)=>{ const m=(ovrAll()[dt]||{})[x.id+"@"]; return !!(m&&m[pid]); };
 const fmtH=h=>`${+h.toFixed(1)}시간`;
 // 휴게 교대 묶음: 같은 묶음끼리 휴게 시간에 서로 자리를 채워요 (자리 이름으로 나눠요)
@@ -2290,9 +2293,10 @@ function rotaHTML(pos,res,pr,actions){ // pr: 인쇄용 (버튼·편집 없이)
     const j=jobAt(pl,p), key=`${dt}|p|${p.id}`, night=pl.crew.some(q=>q.id===p.id);
     if(shiftList(dt)&&pl.working){ const S=shiftList(dt), on=pl.working.has(p.id), s=on&&shiftOf(dt,p.id), lv=!s&&leaveOn(p,dt), lbl=s?s[1]:night?"야간조":lv?"연차":nogoOn(p,dt)?"불가":"휴무", tt=s?`<span class="ptm num">${s[2]}</span>`:lv?`<span class="ptm num">유급 8시간</span>`:"", nt2=night&&s?`<span class="ptm nightm">+ 야간</span>`:""; // 이날은 일 대신 근무 조 (오픈조 · 기본조 · 야간조)
       const cls2=s?"":night?"nt":lv?"offc leave":nogoOn(p,dt)?"offc nogo":"offc";
-      if(pr) return `<td class="${cls2}">${lbl}${tt}${nt2}</td>`;
-      if(ui.editCell===key) return `<td class="editing"><select data-pshift="${key}" aria-label="${esc(pname(p))} ${+dt.slice(5,7)}/${+dt.slice(8)} 근무 조"><option value="-off" ${s||night||lv?"":"selected"}>${nogoOn(p,dt)?"불가 (쉬어요)":"휴무"}</option>${lv||leaveLeft(p,dt)>0?`<option value="-leave" ${lv?"selected":""}>연차 (남은 ${leaveLeft(p,dt)-(lv?1:0)}개)</option>`:""}${S.slice().sort((a,b)=>a[2].localeCompare(b[2])).map(x=>`<option value="${x[0]}" ${s&&s[0]===x[0]?"selected":""}>${x[1]} (${S===GROUP_SHIFTS?grpTime(p):x[2]})</option>`).join("")}${noNightOn(p,dt)?"":`<option value="-night" ${night&&!s?"selected":""}>야간조 (${NIGHT_TIME})</option>`}</select><button type="button" class="linkbtn small" data-celldone>닫기</button></td>`;
-      return `<td class="${cls2}"><button class="cellbtn" data-cell="${key}" title="클릭해서 근무 · 야간조 · 휴무 선택">${lbl}</button>${tt}${nt2}</td>`; }
+      const cn=cNote(dt,p.id)?`<span class="ptm cnotem">${esc(cNote(dt,p.id))}</span>`:"";
+      if(pr) return `<td class="${cls2}">${lbl}${tt}${nt2}${cn}</td>`;
+      if(ui.editCell===key) return `<td class="editing"><select data-pshift="${key}" aria-label="${esc(pname(p))} ${+dt.slice(5,7)}/${+dt.slice(8)} 근무 조"><option value="-off" ${s||night||lv?"":"selected"}>${nogoOn(p,dt)?"불가 (쉬어요)":"휴무"}</option>${lv||leaveLeft(p,dt)>0?`<option value="-leave" ${lv?"selected":""}>연차 (남은 ${leaveLeft(p,dt)-(lv?1:0)}개)</option>`:""}${S.slice().sort((a,b)=>a[2].localeCompare(b[2])).map(x=>`<option value="${x[0]}" ${s&&s[0]===x[0]?"selected":""}>${x[1]} (${S===GROUP_SHIFTS?grpTime(p):x[2]})</option>`).join("")}${noNightOn(p,dt)?"":`<option value="-night" ${night&&!s?"selected":""}>야간조 (${NIGHT_TIME})</option><option value="-both" ${night&&s?"selected":""}>근무 + 야간조 (${grpTime(p).split("~")[0]}~${NIGHT_TIME.split("~")[1]})</option>`}</select><input type="text" class="cnote" data-cnote="${dt}|${p.id}" value="${esc(cNote(dt,p.id))}" maxlength="40" placeholder="메모 (예: 대체근무)" aria-label="칸 메모"><button type="button" class="linkbtn small" data-celldone>닫기</button></td>`;
+      return `<td class="${cls2}"><button class="cellbtn" data-cell="${key}" title="클릭해서 근무 · 야간조 · 휴무 선택">${lbl}</button>${tt}${nt2}${cn}</td>`; }
     const tm=j&&pTimeSet(dt,j.x,p.id)?`<span class="ptm num">${esc(pTime(dt,j.x,p.id).replace(/,/g," · "))}</span>`:"";
     const mw=(j||night)&&nogoOn(p,dt)?`<span class="ptm mustw" title="역할 부여에서 근무 불가로 고른 날이에요">⚠ 근무 불가 날</span>`:"";
     const nt=night&&j?`<span class="ptm nightm">+ 야간</span>`:"", lvj=!j&&leaveOn(p,dt), lbl=j?esc(jobName(j.x.label)):night?"야간 근무":lvj?"연차":nogoOn(p,dt)?"불가":"휴무";
@@ -2430,6 +2434,9 @@ function bindRota(){
   document.querySelectorAll("[data-plusrm]").forEach(b=>b.onclick=()=>{ const [dt,pid,who]=b.dataset.plusrm.split("|");
     ovPut(dt,day=>{ const L=(day[pid+"+"]||[]).filter(x=>x!==who); if(L.length) day[pid+"+"]=L; else delete day[pid+"+"]; }); });
   document.querySelectorAll("[data-celldone]").forEach(b=>b.onclick=()=>{ ui.editCell=null; render(); });
+  document.querySelectorAll("[data-cnote]").forEach(inp=>{ inp.onchange=()=>{ const [dt,pid]=inp.dataset.cnote.split("|"), t=inp.value.trim().slice(0,40);
+      ovPut(dt,day=>{ const m={...(day["-note"]||{})}; if(t) m[pid]=t; else delete m[pid]; if(Object.keys(m).length) day["-note"]=m; else delete day["-note"]; }); toast(t?"메모를 저장했어요":"메모를 지웠어요"); };
+    inp.onblur=()=>setTimeout(()=>{ if(ui.editCell&&!inCellNow(inp)){ ui.editCell=null; render(); } },150); });
   // 야간: 고르면 넣고, 다른 걸 고르면 빼요
   const setNight=(dt,pid,on)=>{ const c=nightCfg(), crews=nightCrews().crews, cur=(crews[dt]||[]).map(q=>q.id), inN=cur.includes(pid);
     if(on===inN) return; const crew={...(c.crew||{})}, no={...(c.nocrew||{})}, dates=c.dates.includes(dt)?c.dates:[...c.dates,dt].sort();
@@ -2457,10 +2464,10 @@ function bindRota(){
         else day[xid]=pid; });
       toast(nightPick?"야간 근무로 넣었어요":leavePick?"연차로 바꿨어요":v==="-off"?"휴무로 바꿨어요":"맡을 일을 바꿨어요"); };
     sel.onblur=()=>setTimeout(()=>{ if(ui.editCell===sel.dataset.pjob&&!inCellNow(sel)){ ui.editCell=null; render(); } },150); });
-  document.querySelectorAll("[data-pshift]").forEach(sel=>{ sel.onchange=()=>{ const [dt,,pid]=sel.dataset.pshift.split("|"), leavePick=sel.value==="-leave", v=leavePick?"-off":sel.value, S=shiftList(dt)||[], p=alba().find(q=>q.id===pid); if(!p) return; // 오픈조 · 기본조 · 야간조 · 휴무
+  document.querySelectorAll("[data-pshift]").forEach(sel=>{ sel.onchange=()=>{ const [dt,,pid]=sel.dataset.pshift.split("|"), leavePick=sel.value==="-leave", S=shiftList(dt)||[], bothPick=sel.value==="-both", v=leavePick?"-off":bothPick?((shiftOf(dt,pid)||S[0]||[])[0]):sel.value, p=alba().find(q=>q.id===pid); if(!p) return; // 오픈조 · 기본조 · 야간조 · 휴무 · 근무 + 야간조
       const nightPick=v==="-night", work=v!=="-off"&&!nightPick;
       if((nightPick||work)&&!mustOK(dt,pid)){ render(); return; }
-      setNight(dt,pid,nightPick); setLeave(dt,pid,leavePick);
+      setNight(dt,pid,nightPick||bothPick); setLeave(dt,pid,leavePick);
       const pl=dayPlan(planCtx(),dt), wasOn=pl.working&&pl.working.has(pid);
       const seat=work&&!wasOn&&(positions().find(x=>canDo(p,x)&&!optSeat(x)&&pl.cells[x.id]&&!pl.cells[x.id].who)||positions().find(x=>canDo(p,x)&&pl.cells[x.id])); // 쉬던 사람을 넣으면 자기 조의 빈자리(없으면 같이)에 넣어요
       ovPut(dt,day=>{ const offL=(Array.isArray(day["-off"])?day["-off"]:[]).filter(i=>i!==pid), sh={...(day["-shift"]||{})};
@@ -2468,7 +2475,7 @@ function bindRota(){
         else { if(S[0]&&v===S[0][0]) delete sh[pid]; else sh[pid]=v;
           if(seat){ if(!pl.cells[seat.id].who) day[seat.id]=pid; else { const L=Array.isArray(day[seat.id+"+"])?day[seat.id+"+"]:[]; if(!L.includes(pid)) day[seat.id+"+"]=[...L,pid]; } } }
         if(offL.length) day["-off"]=offL; else delete day["-off"]; if(Object.keys(sh).length) day["-shift"]=sh; else delete day["-shift"]; });
-      toast(nightPick?"야간조로 넣었어요":leavePick?"연차로 바꿨어요":!work?"휴무로 바꿨어요":"근무 조를 바꿨어요"); };
+      toast(bothPick?"근무 + 야간조로 넣었어요":nightPick?"야간조로 넣었어요":leavePick?"연차로 바꿨어요":!work?"휴무로 바꿨어요":"근무 조를 바꿨어요"); };
     sel.onblur=()=>setTimeout(()=>{ if(ui.editCell===sel.dataset.pshift&&!inCellNow(sel)){ ui.editCell=null; render(); } },150); });
   // 칸 안에서 사람마다 근무 시간 (나눠서 넣고 빼기)
   const hm=m=>`${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`;
