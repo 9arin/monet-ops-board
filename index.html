@@ -990,7 +990,7 @@ async function loadAll(){
   if(guest){ setNotice(""); scheduleRender(); return; } /* 손님: 그래픽만 받아 오고, 아무것도 고치지 않아요 */
   const {data:ok}=await db.rpc("can_board");
   if(ok===false) setNotice("들어올 권한이 없어요. 팀 비밀번호가 바뀌었을 수 있어요. 로그아웃 후 다시 들어와 주세요.");
-  else { setNotice(""); [popOnStickers,oldKindsToMaker,migratePeople,syncRoster,seedGraphics,seedSched].forEach(f=>{ try{ f(); }catch(e){ console.error(f.name,e); } }); schedulePublishMyPlan(); } // 하나가 실패해도 보드는 열리게
+  else { setNotice(""); [popOnStickers,oldKindsToMaker,migratePeople,retireQuit,syncRoster,seedGraphics,seedSched].forEach(f=>{ try{ f(); }catch(e){ console.error(f.name,e); } }); schedulePublishMyPlan(); } // 하나가 실패해도 보드는 열리게
   scheduleRender();
 }
 // 배치도 자리 수가 바뀌면(처음 포함): 구역마다 고정 + 대체 인원을 채우고, 매일 자리가 다 차도록 휴무(연속 2일)를 짜요.
@@ -1056,7 +1056,7 @@ function nightStats(){ // 주마다 야간 수, 요일별 야간 수
 }
 // 날짜별 야간 인원: 그 요일에 주간을 쉬고(필수 휴무 날 제외), 주 40시간·야간 2번을 넘지 않는 사람 중 적게 일하는 사람부터
 // 근무표 칸에서 '야간 근무'를 고르면 그날 야간 인원에 직접 넣고(crew), 다른 걸 고르면 빼요(nocrew: 자동으로도 다시 안 넣어요)
-const noNightOn=(p,date)=>!!p.noNight&&date>=ymd(new Date()); // 야간 불가는 오늘부터 (지난 야간 기록은 그대로)
+const noNightOn=(p,date)=>gone(p,date)||!!p.noNight&&date>=ymd(new Date()); // 야간 불가는 오늘부터 (지난 야간 기록은 그대로)
 const noCrew=(date,p)=>((nightCfg().nocrew||{})[date]||[]).includes(p.id);
 function nightCrews(){
   const nc=nightCfg(), ppl=alba(), pos=positions(), total={}, crews={}, weeks={};
@@ -1595,6 +1595,12 @@ const WORK_DAYS=5; // 알바 주 근무일 (최대)
 const DAILY_ALBA=11; // 매일 딱 이 인원 (운영매니저 제외)
 const isMgr=p=>p.kind==="관리자";
 const alba=()=>state.staff.filter(p=>!isMgr(p));
+// 퇴사: 역할 부여의 '퇴사일'(quit = 마지막 근무일). 다음 날부터는 근무표·야간에서 빠지고, 그날이 지나면 줄을 지우고(태블릿에서도 빠짐) 급여 대장용으로 cfg-quit people[id]에 남겨요
+const gone=(p,dt)=>!!(p&&p.quit&&dt>p.quit);
+const exStaff=()=>Object.values(((state.settings.find(x=>x.id==="cfg-quit")||{}).people)||{});
+function retireQuit(){ if(guest||!loaded.settings||!loaded.staff) return; const today=ymd(new Date()), L=alba().filter(p=>gone(p,today)); if(!L.length) return;
+  const c=state.settings.find(x=>x.id==="cfg-quit")||{}, people={...(c.people||{})}; L.forEach(p=>people[p.id]={...p});
+  save("settings",{...c,id:"cfg-quit",people}); L.forEach(p=>{ try{ swapMust(p,null); }catch(e){} remove("staff",p.id); }); }
 const mgrWork=()=>alba().filter(p=>p.mgr); // 관리자지만 근무표대로 일하는 사람 (알바 줄 + mgr 표시)
 const mgrs=()=>state.staff.filter(isMgr).sort((a,b)=>(a.id==="p-MGR"?-1:b.id==="p-MGR"?1:(a.order||0)-(b.order||0))); // 관리자 (알바 근무표와 따로, 매일 근무)
 
@@ -2091,7 +2097,7 @@ function dayPlan(ctx,date){ // + 근무표에서 칸마다 사람을 더 넣은 
     L.forEach(p=>Object.keys(pl.plus).forEach(k=>{ pl.plus[k]=pl.plus[k].filter(q=>q.id!==p.id); if(!pl.plus[k].length) delete pl.plus[k]; })); // 전원 근무일 등에 자동으로 다른 일에 붙어 있던 건 빼요 (튜브물감 추가가 안 되던 문제)
     if(L.length){ pl.plus[x.id]=(pl.plus[x.id]||[]).concat(L); L.forEach(p=>pl.working.add(p.id)); } });
   // 근무표에서 '휴무'로 고른 사람 (cfg-ovr days[날짜]["-off"] = [사람]): 전원 근무일이든 여러 자리에 들어가 있든 그날은 무조건 쉬어요
-  const offL=Array.isArray(ov["-off"])?ov["-off"]:[];
+  const offL=(Array.isArray(ov["-off"])?ov["-off"]:[]).concat(ppl.filter(p=>gone(p,date)).map(p=>p.id)); // 퇴사일 다음 날부터도 쉬는 사람처럼 빼요
   if(offL.length){ Object.keys(pl.cells).forEach(id=>{ const c=pl.cells[id]; if(c.who&&offL.includes(c.who.id)) pl.cells[id]={who:null,kind:"gap",base:c.who,manual:true}; });
     Object.keys(pl.plus).forEach(k=>{ pl.plus[k]=pl.plus[k].filter(q=>!offL.includes(q.id)); if(!pl.plus[k].length) delete pl.plus[k]; });
     if(pl.allHands){ offL.forEach(id=>pl.working.delete(id)); pl.off=ppl.filter(p=>!pl.working.has(p.id)); } }
@@ -2594,6 +2600,7 @@ function staffHTML(){
         <div class="pexchk"><label><input type="checkbox" data-nonight ${p.noNight?"checked":""}> 야간 불가</label><label><input type="checkbox" data-rookie ${p.rookie?"checked":""}> 신입 (혼자 두지 않기)</label></div>
         <div class="pexrow" title="비워 두면 조 시간 (12/23부터). 정하면 그 시간부터 9시간 근무"><span>출근 시간</span><input type="time" data-f="workStart" value="${esc(p.workStart||"")}" aria-label="출근 시간 (비우면 조 시간)"></div>
         <div class="pexrow" title="이날부터 한 달마다 연차 1개"><span>연차 생기는 날</span><input type="date" data-f="leaveFrom" value="${esc(p.leaveFrom||"")}" aria-label="연차 생기는 날"></div>
+        <div class="pexrow" title="마지막 근무일. 다음 날부터 근무표 · 야간 · 태블릿에서 빠지고 급여 대장에는 이날까지 남아요"><span>퇴사일</span><input type="date" data-f="quit" value="${esc(p.quit||"")}" aria-label="퇴사일 (마지막 근무일)"></div>
         <div class="pexrow" title="근무표 밖에서 미리 당겨 쓴 연차"><span>미리 쓴 연차</span><input type="number" min="0" max="11" data-f="leaveUsed" value="${leavePre(p)||""}" placeholder="0" aria-label="미리 쓴 연차"><span class="muted">개</span></div>
         ${p.leaveFrom?`<div class="small muted pexnote">연차 ${leaveDays(p).length+leavePre(p)}개 씀 · 오늘까지 ${leaveEarned(p,ymd(new Date()))}개 생김</div>`:""}</td>
       <td><button class="x" data-del aria-label="이 자리 삭제">${ui.confirmDel===p.id?"삭제?":"×"}</button></td></tr>
@@ -2835,7 +2842,7 @@ const hmm=m=>`${Math.floor(m/60)}:${p2(Math.round(m%60))}`;
 function payBuild(mon,logs){
   const d1=mon+"-01", d2=monLast(mon), today=ymd(new Date()), ctx=planCtx(), dates=[]; for(let d=d1;d<=d2;d=addDay(d,1)) dates.push(d);
   const plans={}; dates.forEach(dt=>{ try{ plans[dt]=dt>=WORK_FROM&&dt<=OPEN_TO?dayPlan(ctx,dt):null; }catch(e){ plans[dt]=null; } });
-  const grp=p=>rolesOf(p)[0]||"~", ppl=alba().slice().sort((a,b)=>grp(a).localeCompare(grp(b))||String(pname(a)).localeCompare(String(pname(b)),"ko",{numeric:true}));
+  const grp=p=>rolesOf(p)[0]||"~", ppl=alba().concat(exStaff().filter(p=>p.quit>=d1&&hireOf(p)<=d2&&!state.staff.some(q=>q.id===p.id))).sort((a,b)=>grp(a).localeCompare(grp(b))||String(pname(a)).localeCompare(String(pname(b)),"ko",{numeric:true}));
   const byP={}; logs.forEach(l=>{ const k=l.person_id+"|"+ymd(new Date(l.at)); (byP[k]=byP[k]||[]).push(l); });
   const rows=[], sum=[], dim=dates.length;
   ppl.forEach(p=>{ const S={p,days:0,mins:0,leave:0,check:0,absent:0,late:0,lateMin:0,lateOk:0}; sum.push(S); const first=logs.filter(l=>l.person_id===p.id).map(l=>ymd(new Date(l.at))).sort()[0]||"9999"; // 처음 찍은 날 전에는 아직 안 들어온 사람이라 '기록 없음'으로 안 봐요
@@ -2852,7 +2859,7 @@ function payBuild(mon,logs){
       const lm=lateMin(plan,L,dt), why=lm?lateWhy(p.id,dt):""; if(lm){ if(why){ S.lateOk++; notes.unshift(`지각 ${lm}분 (사유: ${why})`); } else { S.late++; S.lateMin+=lm; notes.unshift(`지각 ${lm}분`); } }
       rows.push({p,dt,plan,late:lm,why,in:pairs.map(x=>hmOf(x[0].at)).concat(s?[hmOf(s.at)]:[]).join(", "),out:pairs.map(x=>hmOf(x[1].at)).join(", "),brk,mins,note:notes.join(" · ")});
       if(pairs.length) S.days++; S.mins+=mins; }); });
-  sum.forEach(S=>{ const h=hireOf(S.p), a=h>d1?h:d1, b=d2<OPEN_TO?d2:OPEN_TO, n=a>b?0:dates.filter(d=>d>=a&&d<=b).length; // 세전: 월급 × (그 달 다닌 날 ÷ 그 달 날수) − 결근 1일당 월급 ÷ 그 달 날수
+  sum.forEach(S=>{ const h=hireOf(S.p), a=h>d1?h:d1, b0=d2<OPEN_TO?d2:OPEN_TO, b=S.p.quit&&S.p.quit<b0?S.p.quit:b0, n=a>b?0:dates.filter(d=>d>=a&&d<=b).length; // 세전: 월급 × (그 달 다닌 날 ÷ 그 달 날수) − 결근 1일당 월급 ÷ 그 달 날수
     S.hire=h; S.cal=n; S.payBase=Math.round(PAY_BASE*n/dim); S.payMeal=Math.round(PAY_MEAL*n/dim); S.payAbs=Math.min(S.payBase+S.payMeal,Math.round(PAY_MONTHLY/dim*S.absent)); S.gross=S.payBase+S.payMeal-S.payAbs; S.ins=insOf(Math.max(0,S.payBase-S.payAbs),mon); S.cost=S.gross+S.ins.sum; });
   return {mon,d1,d2,dim,rows,sum};
 }
@@ -2862,7 +2869,7 @@ async function payLoad(mon){ const k=lsGet(ATT_LS); if(!k) return; ui.pay={mon,l
   if(ui.tab==="staff"&&ui.staffSub==="att") render(); }
 const payW=v=>Math.round(v).toLocaleString("ko-KR");
 const insTip=o=>`국민연금 ${payW(o.np)} · 건강 ${payW(o.hi)} · 장기요양 ${payW(o.ltc)} · 고용 ${payW(o.ei)} · 산재 ${payW(o.ia)}`;
-const payTip=(S,B)=>`기본급 ${payW(S.payBase)} + 식대 ${payW(S.payMeal)}${S.payAbs?` − 결근 ${S.absent}일 ${payW(S.payAbs)}`:""} (${S.cal}/${B.dim}일)`;
+const payTip=(S,B)=>`기본급 ${payW(S.payBase)} + 식대 ${payW(S.payMeal)}${S.payAbs?` − 결근 ${S.absent}일 ${payW(S.payAbs)}`:""} (${S.cal}/${B.dim}일)${S.p.quit?` · 퇴사 ${+S.p.quit.slice(5,7)}/${+S.p.quit.slice(8)}`:""}`;
 function payHTML(){
   const ms=payMonths(), cur=ymd(new Date()).slice(0,7), P=ui.pay||{}, mon=P.mon||(ms.includes(cur)?cur:ms[ms.length-1]);
   const top=`<div class="row" style="gap:8px;justify-content:space-between"><h3 style="margin:0">급여 대장</h3><div class="row" style="gap:6px"><select id="payMon" aria-label="급여 대장 달">${ms.map(m=>`<option value="${m}" ${m===mon?"selected":""}>${+m.slice(0,4)}년 ${+m.slice(5)}월</option>`).join("")}</select><button class="btn small primary" id="payXlsx" type="button" ${P.data&&P.mon===mon?"":"disabled"}>엑셀 다운로드</button></div></div>
